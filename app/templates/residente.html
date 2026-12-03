@@ -5,96 +5,168 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SUPRENAMAR - Portal de Autogestión de Residentes</title>
 <link rel="manifest" href="/manifest.json">
-<meta name="theme-color" content="#0a1727">
+<meta name="theme-color" content="#060b14">
+<link rel="icon" href="/static/logo.png">
 <link rel="apple-touch-icon" href="/static/logo.png">
 <style>
-:root { --fondo:#07111f; --panel:#101f33; --borde:#263e59; --azul:#4db6ff; --texto:#edf5ff; --suave:#91a8c2; --verde:#42d6a0; --amarillo:#ffc857; --rojo:#ff5e5e; }
-* { box-sizing:border-box } body { margin:0; background:var(--fondo); color:var(--texto); font-family:Segoe UI,Arial,sans-serif; display:flex; align-items:center; justify-content:center; min-height:100vh; padding:20px; }
-.panel { background:var(--panel); border:1px solid var(--borde); border-radius:14px; width:100%; max-width:520px; padding:35px; box-shadow: 0 0 40px rgba(77,182,255,0.2); }
-.btn { background:#167ec5; border:1px solid #3d9fe8; color:white; padding:12px; border-radius:8px; font-weight:bold; cursor:pointer; width:100%; margin-top:20px; font-size:14px; transition:background 0.2s; }
-.btn:hover { background:#126aa7; }
-.btn:disabled { opacity:.6; cursor:wait; }
-.formgrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:10px; }
-.field { margin-bottom:12px; grid-column: span 2; }
-.field.half { grid-column: span 1; }
-label { display:block; color:#9bb3cd; font-size:12px; margin-bottom:5px; font-weight:600; }
-input,select { width:100%; padding:11px; border:1px solid #2b4560; border-radius:8px; background:#091625; color:white; font-size:13px; outline:none; }
-input:focus, select:focus { border-color:var(--azul); }
-.opcional { color:var(--suave); font-weight:400; }
-@media (max-width: 520px) {
-  .panel { padding:22px; }
-  .field.half { grid-column: span 2; }
+:root {
+  --bg:#060b14; --bg2:#09111e; --surface:#0d1726; --surface2:#122036; --surface3:#172a45;
+  --line:rgba(148,178,220,.11); --line2:rgba(148,178,220,.2);
+  --text:#e8eef8; --muted:#8597b2; --soft:#b6c4d8;
+  --accent:#3ba7ff; --accent2:#1f7fd6; --gold:#f2c14e; --ok:#34d399; --danger:#f87171; --warn:#fbbf24;
+  --font:"Segoe UI Variable Text","Segoe UI",Inter,system-ui,-apple-system,Roboto,Arial,sans-serif;
+}
+* { box-sizing:border-box }
+html,body { margin:0 }
+body { min-height:100vh; color:var(--text); font-family:var(--font); font-size:14px; line-height:1.45; -webkit-font-smoothing:antialiased;
+  display:flex; align-items:center; justify-content:center; padding:28px 16px;
+  background:
+    radial-gradient(900px 500px at 10% 0%, rgba(59,167,255,.16), transparent 60%),
+    radial-gradient(700px 500px at 100% 100%, rgba(242,193,78,.10), transparent 60%),
+    linear-gradient(rgba(148,178,220,.045) 1px, transparent 1px) 0 0/40px 40px,
+    linear-gradient(90deg, rgba(148,178,220,.045) 1px, transparent 1px) 0 0/40px 40px,
+    var(--bg) }
+button { cursor:pointer; font:inherit; color:inherit }
+svg.i { width:18px; height:18px; flex:none; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
+
+.card { width:100%; max-width:760px; background:rgba(13,23,38,.86); border:1px solid var(--line2); border-radius:22px; box-shadow:0 30px 80px rgba(0,0,0,.55); backdrop-filter:blur(12px); overflow:hidden }
+.top { display:flex; align-items:center; gap:16px; padding:26px 30px; border-bottom:1px solid var(--line); background:linear-gradient(120deg, rgba(59,167,255,.13), transparent 60%) }
+.top img { width:60px; height:60px; object-fit:contain; filter:drop-shadow(0 4px 16px rgba(242,193,78,.35)) }
+.top h1 { margin:0; font-size:21px; letter-spacing:.4px } .top h1 span { color:var(--gold) }
+.top p { margin:3px 0 0; color:var(--muted); font-size:13px }
+
+form { padding:26px 30px 30px }
+.sec { display:flex; align-items:center; gap:10px; margin:0 0 14px; font-size:12px; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; color:var(--muted) }
+.sec svg { color:var(--accent); width:28px; height:28px; padding:6px; border-radius:8px; background:rgba(59,167,255,.1) }
+.sec + .grid { margin-bottom:26px }
+.grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 16px }
+.field { display:flex; flex-direction:column; min-width:0 }
+.field.full { grid-column:1 / -1 }
+label { color:var(--soft); font-size:12.5px; font-weight:600; margin-bottom:7px }
+label .opt { color:var(--muted); font-weight:400 }
+input, select { width:100%; padding:12px 13px; border:1px solid var(--line2); border-radius:10px; background:var(--bg2); color:var(--text); font:inherit; font-size:14px; outline:none; transition:border-color .15s, box-shadow .15s }
+input::placeholder { color:#53647d }
+input:focus, select:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(59,167,255,.18) }
+select { appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238597b2' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 13px center; padding-right:36px }
+
+.bio { display:grid; grid-template-columns:1.2fr 1fr; gap:16px; align-items:center; margin-bottom:26px }
+.bio-frame { position:relative; aspect-ratio:4/3; border-radius:14px; overflow:hidden; background:#03070d; border:1px solid var(--line2) }
+.bio-frame video { width:100%; height:100%; object-fit:cover; display:block; transform:scaleX(-1) }
+.bio-oval { position:absolute; left:50%; top:47%; width:46%; height:68%; transform:translate(-50%,-50%); border:2px dashed rgba(59,167,255,.65); border-radius:50%; box-shadow:0 0 0 999px rgba(3,7,13,.35); pointer-events:none }
+.bio-side { display:grid; gap:12px; justify-items:start }
+#previewRostro { width:110px; height:110px; border-radius:14px; border:1px dashed var(--line2); display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:12px; overflow:hidden; text-align:center }
+#estadoCaptura { color:var(--muted); font-size:12.5px }
+
+.btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; background:var(--surface2); border:1px solid var(--line2); padding:10px 16px; border-radius:10px; font-size:13px; font-weight:600; transition:background .15s, transform .1s, opacity .15s }
+.btn:hover { background:var(--surface3) } .btn:active { transform:translateY(1px) }
+.btn:disabled { opacity:.55; cursor:wait }
+.primary { width:100%; padding:14px 18px; font-size:15px; color:#fff; background:linear-gradient(180deg, #3ba7ff, #1f7fd6); border-color:#4fb2ff; box-shadow:0 8px 22px rgba(31,127,214,.35) }
+.primary:hover { background:linear-gradient(180deg, #52b2ff, #2589e2) }
+
+.nota { display:flex; gap:10px; align-items:flex-start; margin-top:16px; color:var(--muted); font-size:12px }
+.nota svg { color:var(--ok); width:16px; height:16px; margin-top:1px }
+.foot { text-align:center; padding:16px; border-top:1px solid var(--line) }
+.foot a { color:var(--muted); font-size:13px; text-decoration:none } .foot a:hover { color:var(--text) }
+
+/* Pantalla de éxito */
+.exito { display:none; padding:50px 30px; text-align:center }
+.exito .ico { width:76px; height:76px; margin:0 auto 18px; border-radius:50%; display:grid; place-items:center; color:var(--ok); background:rgba(52,211,153,.12); border:1px solid rgba(52,211,153,.35); animation:pop .35s ease }
+.exito .ico svg { width:38px; height:38px }
+.exito h2 { margin:0 0 8px; font-size:22px } .exito p { margin:0 auto 24px; color:var(--soft); max-width:420px }
+@keyframes pop { from { transform:scale(.6); opacity:0 } to { transform:none; opacity:1 } }
+
+#toasts { position:fixed; right:20px; bottom:20px; z-index:50; display:grid; gap:10px; width:min(380px, calc(100vw - 40px)) }
+.toast { display:flex; gap:11px; align-items:flex-start; padding:13px 15px; border-radius:12px; background:var(--surface2); border:1px solid var(--line2); border-left:4px solid var(--c); box-shadow:0 14px 40px rgba(0,0,0,.5); font-size:13px; animation:toastIn .25s ease }
+.toast svg { color:var(--c) }
+.toast.salir { animation:toastOut .25s ease forwards }
+@keyframes toastIn { from { opacity:0; transform:translateY(10px) } to { opacity:1; transform:none } }
+@keyframes toastOut { to { opacity:0; transform:translateX(20px) } }
+
+@media (max-width: 620px) {
+  body { padding:0; align-items:stretch }
+  .card { border-radius:0; border:none; min-height:100vh }
+  .top { padding:20px } form { padding:20px }
+  .grid, .bio { grid-template-columns:1fr }
+  .bio-side { grid-template-columns:auto 1fr; align-items:center; justify-items:stretch }
+  #previewRostro { width:80px; height:80px; grid-row:span 2 }
 }
 </style>
 </head>
 <body>
 
-<div class="panel">
-    <div style="text-align:center; margin-bottom:25px;">
-        <img src="/static/logo.png" onerror="this.style.display='none'" alt="Suprenamar" style="width:70px;height:70px;object-fit:contain;margin-bottom:8px;filter:drop-shadow(0 0 10px rgba(255,200,87,0.5))">
-        <h2 style="color:var(--azul); margin:0 0 5px 0; font-size:24px;">SUPRENAMAR</h2>
-        <p style="color:var(--amarillo); font-size:11px; margin:0; letter-spacing:1px; text-transform:uppercase;">Portal Autónomo de Residentes</p>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="i-building" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+    <symbol id="i-car" viewBox="0 0 24 24"><path d="M5 17h14M5 17a2 2 0 1 0 4 0M15 17a2 2 0 1 0 4 0M3 17v-5l2-5h14l2 5v5"/><path d="M3 12h18"/></symbol>
+    <symbol id="i-face" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></symbol>
+    <symbol id="i-cam" viewBox="0 0 24 24"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></symbol>
+    <symbol id="i-ok" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  </defs>
+</svg>
+
+<div class="card">
+  <div class="top">
+    <img src="/static/logo.png" onerror="this.style.display='none'" alt="Suprenamar">
+    <div>
+      <h1>SUPRENAMAR <span>VIGÍA IA</span></h1>
+      <p>Portal de registro para residentes · Complete sus datos en menos de 2 minutos</p>
+    </div>
+  </div>
+
+  <form id="fResidentePortal">
+    <div class="sec"><svg class="i"><use href="#i-building"/></svg>Su conjunto</div>
+    <div class="grid">
+      <div class="field full">
+        <label for="pConjunto">Conjunto residencial</label>
+        <select id="pConjunto" required><option value="">Cargando conjuntos...</option></select>
+      </div>
     </div>
 
-    <form id="fResidentePortal" class="formgrid">
-        <div class="field">
-            <label for="pConjunto">Seleccionar Conjunto Residencial</label>
-            <select id="pConjunto" required><option value="">Cargando conjuntos...</option></select>
-        </div>
-
-        <div class="field">
-            <label>Nombre Completo</label>
-            <input name="nombre" placeholder="Ej: Carlos Andrés Leyton" required>
-        </div>
-
-        <div class="field half">
-            <label>Documento de Identidad <span class="opcional">(opcional)</span></label>
-            <input name="documento" placeholder="Número de cédula">
-        </div>
-
-        <div class="field half">
-            <label>Placa del Vehículo <span class="opcional">(opcional)</span></label>
-            <input name="placa" placeholder="Ej: ABC-123">
-        </div>
-
-        <div class="field half">
-            <label>Torre / Bloque</label>
-            <input name="torre" placeholder="Ej: Torre 2" required>
-        </div>
-
-        <div class="field half">
-            <label>Apartamento</label>
-            <input name="apto" placeholder="Ej: 301" required>
-        </div>
-
-        <div class="field">
-            <label>Puesto de Parqueadero Asignado <span class="opcional">(opcional)</span></label>
-            <input name="puesto" placeholder="Ej: Puesto 45">
-        </div>
-
-        <div class="field" style="border-top:1px solid var(--borde); padding-top:15px; margin-top:10px;">
-            <label style="margin-bottom:8px;">Registro Biométrico Facial <span class="opcional">(opcional)</span></label>
-            <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
-                <video id="camaraResidente" autoplay playsinline muted style="width:130px; height:100px; background:#000; border-radius:6px; object-fit:cover; border:1px solid var(--borde);"></video>
-                <canvas id="canvasResidente" style="display:none;"></canvas>
-                <div style="flex:1; display:grid; gap:6px; min-width:140px;">
-                    <button type="button" class="btn" style="margin:0; padding:8px; font-size:11px; background:#142943;" onclick="capturarRostro()">Tomar Foto Facial</button>
-                    <small id="estadoCaptura" style="color:var(--suave); font-size:11px;">Activando cámara...</small>
-                </div>
-                <div id="previewRostro" style="width:65px; height:65px; border-radius:6px; border:1px dashed var(--borde); display:flex; align-items:center; justify-content:center; color:var(--suave); font-size:9px; overflow:hidden;">Sin foto</div>
-            </div>
-        </div>
-        <input type="hidden" name="foto_rostro" id="fotoRostroInput">
-
-        <div class="field" style="margin-bottom:0;">
-            <button type="submit" class="btn">Guardar Registro en el Sistema</button>
-        </div>
-    </form>
-
-    <div style="text-align:center; margin-top:20px; border-top:1px solid var(--borde); padding-top:12px;">
-        <a href="/" style="color:var(--suave); font-size:11px; text-decoration:none;">← Volver al inicio de sesión de seguridad</a>
+    <div class="sec"><svg class="i"><use href="#i-user"/></svg>Datos personales</div>
+    <div class="grid">
+      <div class="field full"><label>Nombre completo</label><input name="nombre" placeholder="Ej: Carlos Andrés Leyton" autocomplete="name" required></div>
+      <div class="field"><label>Documento de identidad <span class="opt">(opcional)</span></label><input name="documento" placeholder="Número de cédula" inputmode="numeric"></div>
+      <div class="field"><label>Torre / bloque</label><input name="torre" placeholder="Ej: 2" required></div>
+      <div class="field"><label>Apartamento</label><input name="apto" placeholder="Ej: 301" required></div>
     </div>
+
+    <div class="sec"><svg class="i"><use href="#i-car"/></svg>Vehículo y parqueadero</div>
+    <div class="grid">
+      <div class="field"><label>Placa del vehículo <span class="opt">(opcional)</span></label><input name="placa" placeholder="Ej: ABC-123" style="text-transform:uppercase"></div>
+      <div class="field"><label>Puesto de parqueadero <span class="opt">(opcional)</span></label><input name="puesto" placeholder="Ej: P-45"></div>
+    </div>
+
+    <div class="sec"><svg class="i"><use href="#i-face"/></svg>Registro facial <span style="text-transform:none;letter-spacing:0;font-weight:400">(opcional)</span></div>
+    <div class="bio">
+      <div class="bio-frame"><video id="camaraResidente" autoplay playsinline muted></video><div class="bio-oval"></div></div>
+      <canvas id="canvasResidente" style="display:none;"></canvas>
+      <div class="bio-side">
+        <div id="previewRostro">Sin foto</div>
+        <button type="button" class="btn" onclick="capturarRostro()"><svg class="i"><use href="#i-cam"/></svg>Tomar foto</button>
+        <small id="estadoCaptura">Activando cámara...</small>
+      </div>
+    </div>
+    <input type="hidden" name="foto_rostro" id="fotoRostroInput">
+
+    <button type="submit" class="btn primary"><svg class="i"><use href="#i-check"/></svg>Guardar mi registro</button>
+    <div class="nota"><svg class="i"><use href="#i-lock"/></svg>Sus datos se guardan de forma segura y solo los ve el personal de seguridad de su conjunto.</div>
+  </form>
+
+  <div class="exito" id="pantallaExito">
+    <div class="ico"><svg class="i"><use href="#i-ok"/></svg></div>
+    <h2>¡Registro exitoso!</h2>
+    <p>Sus datos, vehículo y registro facial quedaron guardados en el sistema de seguridad de su conjunto.</p>
+    <button type="button" class="btn" id="btnOtro">Registrar a otra persona</button>
+  </div>
+
+  <div class="foot"><a href="/">← Acceso del personal de seguridad</a></div>
 </div>
+
+<div id="toasts"></div>
 
 <script>
 let localStream = null;
@@ -106,6 +178,18 @@ function esc(valor) {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+}
+
+function notificar(mensaje, tipo = 'error') {
+    const color = tipo === 'ok' ? '#34d399' : tipo === 'aviso' ? '#fbbf24' : '#f87171';
+    const t = document.createElement('div');
+    t.className = 'toast';
+    t.style.setProperty('--c', color);
+    t.innerHTML = `<svg class="i"><use href="#${tipo === 'ok' ? 'i-check' : 'i-alert'}"/></svg><div>${esc(mensaje)}</div>`;
+    document.getElementById('toasts').appendChild(t);
+    const cerrar = () => { t.classList.add('salir'); setTimeout(() => t.remove(), 250); };
+    t.onclick = cerrar;
+    setTimeout(cerrar, 6000);
 }
 
 // Lee la respuesta como texto y la convierte en JSON de forma segura.
@@ -147,9 +231,9 @@ async function iniciarCamara() {
     }
     try {
         const video = document.getElementById('camaraResidente');
-        localStream = await navigator.mediaDevices.getUserMedia({ video: { width: 200, height: 150 } });
+        localStream = await navigator.mediaDevices.getUserMedia({ video: { width: 480, height: 360, facingMode: 'user' } });
         video.srcObject = localStream;
-        estado.textContent = "Enfoque su rostro a la cámara.";
+        estado.textContent = "Ubique su rostro dentro del óvalo y toque «Tomar foto».";
     } catch (e) {
         estado.textContent = "No se pudo activar la cámara. Puede registrarse sin foto.";
     }
@@ -160,18 +244,20 @@ function capturarRostro() {
     const video = document.getElementById('camaraResidente');
     const canvas = document.getElementById('canvasResidente');
     if (!localStream || !video.videoWidth) {
-        alert("La cámara no está activa. Permita el acceso a la cámara o regístrese sin foto.");
+        notificar("La cámara no está activa. Permita el acceso a la cámara o regístrese sin foto.", 'aviso');
         return;
     }
-    canvas.width = 160;
-    canvas.height = 120;
+    canvas.width = 240;
+    canvas.height = 180;
     const ctx = canvas.getContext('2d');
+    ctx.translate(canvas.width, 0);
+    ctx.scale(-1, 1); // misma orientación que la vista previa (espejo)
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
 
     document.getElementById('fotoRostroInput').value = dataUrl;
-    document.getElementById('previewRostro').innerHTML = `<img src="${dataUrl}" style="width:100%; height:100%; object-fit:cover;">`;
-    document.getElementById('estadoCaptura').textContent = "¡Rostro capturado con éxito!";
+    document.getElementById('previewRostro').innerHTML = `<img src="${dataUrl}" alt="Su foto" style="width:100%; height:100%; object-fit:cover;">`;
+    document.getElementById('estadoCaptura').textContent = "¡Rostro capturado! Puede repetir la foto si lo desea.";
 }
 
 document.getElementById('fResidentePortal').onsubmit = async (e) => {
@@ -179,7 +265,7 @@ document.getElementById('fResidentePortal').onsubmit = async (e) => {
     const form = e.target;
     const conjunto_id = document.getElementById('pConjunto').value;
     if (!conjunto_id) {
-        alert("Seleccione su conjunto residencial.");
+        notificar("Seleccione su conjunto residencial.", 'aviso');
         return;
     }
     const formData = Object.fromEntries(new FormData(form));
@@ -200,16 +286,24 @@ document.getElementById('fResidentePortal').onsubmit = async (e) => {
         }
         await leerRespuesta(r);
 
-        alert("¡Registro exitoso! Su biometría facial, vehículo y puesto de parqueadero han quedado guardados en el sistema del conjunto.");
         form.reset();
         document.getElementById('pConjunto').value = conjunto_id;
         document.getElementById('fotoRostroInput').value = "";
         document.getElementById('previewRostro').innerHTML = "Sin foto";
+        form.style.display = 'none';
+        document.getElementById('pantallaExito').style.display = 'block';
+        window.scrollTo(0, 0);
     } catch (err) {
-        alert("Error: " + err.message);
+        notificar("No se pudo guardar: " + err.message, 'error');
     } finally {
         boton.disabled = false;
     }
+};
+
+document.getElementById('btnOtro').onclick = () => {
+    document.getElementById('pantallaExito').style.display = 'none';
+    document.getElementById('fResidentePortal').style.display = 'block';
+    document.getElementById('estadoCaptura').textContent = localStream ? "Ubique su rostro dentro del óvalo y toque «Tomar foto»." : document.getElementById('estadoCaptura').textContent;
 };
 </script>
 </body>
