@@ -45,6 +45,14 @@ label { display:block; color:#9bb3cd; font-size:12px; margin-bottom:6px }
 input,select { width:100%; padding:11px; border:1px solid #2b4560; border-radius:8px; background:#091625; color:white }
 #iaFeed div { padding: 8px; border-bottom: 1px solid #1a2c42; animation: fadeIn 0.5s; }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+.btn-eliminar { background:#4a1515; border-color:#ff5e5e; color:#ff5e5e; padding:5px 10px }
+@media (max-width: 900px) {
+  .app { grid-template-columns:1fr }
+  aside { border-right:none; border-bottom:1px solid var(--borde) }
+  .twocol, .formgrid { grid-template-columns:1fr }
+  #camsAll { grid-template-columns:repeat(2,minmax(0,1fr)) !important }
+  header { height:auto; flex-wrap:wrap; gap:8px; padding:12px 16px }
+}
 </style>
 </head>
 <body>
@@ -79,7 +87,7 @@ input,select { width:100%; padding:11px; border:1px solid #2b4560; border-radius
   <button data-page="residentes"><span>♙</span>Residentes & Biometría</button>
   <button data-page="visitantes"><span>♧</span>Acceso Peatonal</button>
   <button data-page="domicilios"><span>▤</span>Domiciliarios</button>
-  <button data-page="conjuntos" id="navConjuntosBtn"><span>⚙</span>Gestión de Conjuntos</button>
+  <button data-page="conjuntos" id="navConjuntosBtn" style="display:none"><span>⚙</span>Gestión de Conjuntos</button>
  </nav>
 </aside>
 <main>
@@ -87,6 +95,7 @@ input,select { width:100%; padding:11px; border:1px solid #2b4560; border-radius
 <div style="display:flex;align-items:center;gap:15px">
  <strong id="conjuntoLabel" style="color:var(--amarillo); font-size:13px;">CONJUNTO: CARGANDO...</strong>
  <strong id="guardName" style="color:var(--verde);">OPERADOR</strong>
+ <button type="button" class="btn" id="btnSalir" style="padding:7px 11px;">Cerrar turno</button>
 </div></header>
 <div class="content">
 
@@ -201,269 +210,404 @@ input,select { width:100%; padding:11px; border:1px solid #2b4560; border-radius
 
 </div></main></div>
 <script>
-let conjuntoActualId = 1;
+// ===================== ESTADO DE LA SESIÓN =====================
+let tokenSesion = '';
+let conjuntoActualId = null;
 let rolUsuarioActual = '';
 let usernameActual = '';
 
-async function cargarTablaConjuntosAdmin() {
-    try {
-        const r = await fetch('/api/conjuntos');
-        const conjuntos = await r.json();
-        const tbody = document.getElementById('tablaConjuntos');
-        if(tbody) {
-            tbody.innerHTML = conjuntos.map(c => `
-                <tr>
-                    <td><b>#${c.id}</b></td>
-                    <td>${c.nombre}</td>
-                    <td>
-                        ${c.id !== 1 ? `<button class="btn" style="background:#4a1515; border-color:#ff5e5e; color:#ff5e5e; padding:5px 10px;" onclick="eliminarConjunto(${c.id}, '${c.nombre}')">Eliminar</button>` : '<span style="color:var(--suave);">Conjunto Principal (Protegido)</span>'}
-                    </td>
-                </tr>
-            `).join('');
-        }
-    } catch(e) { console.error("Error cargando tabla conjuntos"); }
+// ===================== UTILIDADES =====================
+// Evita que nombres con caracteres especiales rompan la pantalla (o inyecten código).
+function esc(valor) {
+    return String(valor ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 }
 
+// Lee la respuesta como texto y la convierte en JSON de forma segura.
+// Nunca lanza "Unexpected token 'I', Internal S... is not valid JSON".
+async function leerRespuesta(r) {
+    const texto = await r.text();
+    let data = {};
+    if (texto) {
+        try { data = JSON.parse(texto); }
+        catch (e) { data = { detail: r.ok ? texto : `Error del servidor (${r.status}). Intente de nuevo.` }; }
+    }
+    if (!r.ok) {
+        const msg = typeof data.detail === 'string' ? data.detail : `Error del servidor (${r.status}).`;
+        const err = new Error(msg);
+        err.status = r.status;
+        throw err;
+    }
+    return data;
+}
+
+// Llamadas a la API con la sesión del usuario.
+async function api(url, options = {}) {
+    const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+    if (tokenSesion) headers['Authorization'] = 'Bearer ' + tokenSesion;
+    let r;
+    try {
+        r = await fetch(url, { ...options, headers });
+    } catch (e) {
+        throw new Error('Sin conexión con el servidor. Verifique su internet.');
+    }
+    try {
+        return await leerRespuesta(r);
+    } catch (err) {
+        if (err.status === 401 && tokenSesion) {
+            mostrarLogin();
+        }
+        throw err;
+    }
+}
+
+function mostrarLogin(mensaje) {
+    tokenSesion = '';
+    conjuntoActualId = null;
+    rolUsuarioActual = '';
+    usernameActual = '';
+    detenerCamaraResidente();
+    document.getElementById('navConjuntosBtn').style.display = 'none';
+    document.getElementById('loginScreen').style.display = 'flex';
+    document.getElementById('lPass').value = '';
+    go('inicio', true);
+    if (mensaje) alert(mensaje);
+}
+
+// ===================== GESTIÓN DE CONJUNTOS (SOLO ADMIN) =====================
+async function cargarTablaConjuntosAdmin() {
+    const tbody = document.getElementById('tablaConjuntos');
+    if (!tbody || rolUsuarioActual !== 'admin') return;
+    try {
+        const conjuntos = await api('/api/conjuntos');
+        tbody.innerHTML = conjuntos.length ? conjuntos.map(c => {
+            let accion;
+            if (c.id === 1) {
+                accion = '<span style="color:var(--suave);">Conjunto Principal (Protegido)</span>';
+            } else if (c.id === conjuntoActualId) {
+                accion = '<span style="color:var(--suave);">Conjunto de su sesión actual</span>';
+            } else {
+                accion = `<button type="button" class="btn btn-eliminar" data-eliminar-id="${c.id}" data-eliminar-nombre="${esc(c.nombre)}">Eliminar</button>`;
+            }
+            return `<tr><td><b>#${c.id}</b></td><td>${esc(c.nombre)}</td><td>${accion}</td></tr>`;
+        }).join('') : '<tr><td colspan="3" class="empty">No hay conjuntos registrados.</td></tr>';
+    } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="3" class="empty">No se pudieron cargar los conjuntos: ${esc(e.message)}</td></tr>`;
+    }
+}
+
+document.getElementById('tablaConjuntos').addEventListener('click', e => {
+    const boton = e.target.closest('[data-eliminar-id]');
+    if (!boton) return;
+    eliminarConjunto(Number(boton.dataset.eliminarId), boton.dataset.eliminarNombre);
+});
+
 async function eliminarConjunto(id, nombre) {
-    const confirmacion = prompt(`⚠️ ADVERTENCIA: Vas a eliminar el conjunto "${nombre}" y todos sus datos.\n\nEscribe "ELIMINAR" para confirmar:`);
-    if (confirmacion !== "ELIMINAR") {
-        alert("Operación cancelada.");
+    if (rolUsuarioActual !== 'admin') {
+        alert('Acceso denegado: solo un administrador puede eliminar conjuntos.');
         return;
     }
-
+    const confirmacion = prompt(`⚠️ ADVERTENCIA: Vas a eliminar el conjunto "${nombre}" y TODOS sus datos (residentes, visitantes, domicilios, movimientos y usuarios).\n\nEsta acción no se puede deshacer.\n\nEscribe ELIMINAR para confirmar:`);
+    if (confirmacion === null) return;
+    if (confirmacion.trim().toUpperCase() !== 'ELIMINAR') {
+        alert('Operación cancelada: no escribiste ELIMINAR.');
+        return;
+    }
     try {
-        const r = await fetch(`/api/conjuntos/${id}`, { method: 'DELETE' });
-        if(!r.ok) throw new Error("No se pudo eliminar el conjunto.");
-        alert("Conjunto eliminado exitosamente.");
+        await api(`/api/conjuntos/${id}`, { method: 'DELETE' });
+        alert(`Conjunto "${nombre}" eliminado exitosamente.`);
         cargarTablaConjuntosAdmin();
-    } catch(err) {
+    } catch (err) {
         alert(err.message);
     }
 }
 
+// ===================== LOGIN DIRECTO =====================
 document.getElementById('fLogin').onsubmit = async (e) => {
     e.preventDefault();
-    const username = document.getElementById('lUser').value;
+    const username = document.getElementById('lUser').value.trim();
     const password = document.getElementById('lPass').value;
-    
+    const boton = e.target.querySelector('button[type="submit"]');
+    boton.disabled = true;
     try {
-        const r = await fetch('/api/login', {
-            method: 'POST', headers:{'Content-Type':'application/json'},
-            body: JSON.stringify({username, password})
+        const data = await api('/api/login', {
+            method: 'POST',
+            body: JSON.stringify({ username, password })
         });
-        if(!r.ok) throw new Error("Usuario o contraseña incorrectos.");
-        const data = await r.json();
-        
+
+        tokenSesion = data.token;
         conjuntoActualId = data.conjunto_id;
         rolUsuarioActual = data.rol;
-        usernameActual = username;
-        
+        usernameActual = data.username || username;
+
         document.getElementById('loginScreen').style.display = 'none';
-        document.getElementById('guardName').textContent = `${data.nombre.toUpperCase()} (${data.rol.toUpperCase()})`;
-        document.getElementById('conjuntoLabel').textContent = `CONJUNTO: ${data.conjunto_nombre.toUpperCase()}`;
-        document.getElementById('cUser').value = username;
-        
-        cargarTablaConjuntosAdmin();
-        
-        const btnConjuntos = document.getElementById('navConjuntosBtn');
-        if (rolUsuarioActual !== 'admin') {
-            if (btnConjuntos) btnConjuntos.style.display = 'none';
-        } else {
-            if (btnConjuntos) btnConjuntos.style.display = 'block';
-        }
-        
+        document.getElementById('lPass').value = '';
+        document.getElementById('guardName').textContent = `${String(data.nombre || '').toUpperCase()} (${String(data.rol || '').toUpperCase()})`;
+        document.getElementById('conjuntoLabel').textContent = `CONJUNTO: ${String(data.conjunto_nombre || '').toUpperCase()}`;
+        document.getElementById('cUser').value = usernameActual;
+
+        // Control de roles: solo "admin" ve la gestión de conjuntos.
+        document.getElementById('navConjuntosBtn').style.display = rolUsuarioActual === 'admin' ? 'block' : 'none';
+
+        go('inicio');
         inicializarCamaras();
         recargar();
-    } catch(err) { alert(err.message); }
+        if (rolUsuarioActual === 'admin') cargarTablaConjuntosAdmin();
+    } catch (err) {
+        alert(err.message);
+    } finally {
+        boton.disabled = false;
+    }
 };
 
+document.getElementById('btnSalir').onclick = async () => {
+    if (!confirm('¿Desea cerrar el turno y salir del sistema?')) return;
+    try { await api('/api/logout', { method: 'POST' }); } catch (e) { /* se cierra igual */ }
+    mostrarLogin();
+};
+
+// ===================== CÁMARAS CCTV =====================
 function inicializarCamaras() {
-    const camNames=["Torre A - Lobby","Torre B - Ascensores","Entrada Peatonal","Parqueadero Sótano 1","Perímetro Norte","Torre C - Pasillo 3"];
-    function camera(n){return `<div class="camera" onclick="ampliar('${n}')"><div style="text-align:center;color:var(--suave)"><span>Circuito Cerrado</span><br>RTSP H.265<br>En vivo</div><div class="camlabel">${n}</div><div class="camstatus"><span>REC</span></div></div>`}
+    const camNames = ["Torre A - Lobby", "Torre B - Ascensores", "Entrada Peatonal", "Parqueadero Sótano 1", "Perímetro Norte", "Torre C - Pasillo 3"];
+    const camera = n => `<div class="camera" data-camara="${esc(n)}"><div style="text-align:center;color:var(--suave)"><span>Circuito Cerrado</span><br>RTSP H.265<br>En vivo</div><div class="camlabel">${esc(n)}</div><div class="camstatus"><span>REC</span></div></div>`;
     const camsElem = document.getElementById('cams');
     const camsAllElem = document.getElementById('camsAll');
-    if(camsElem) camsElem.innerHTML = camNames.slice(0,4).map(camera).join("");
-    if(camsAllElem) camsAllElem.innerHTML = camNames.map(camera).join("");
+    if (camsElem) camsElem.innerHTML = camNames.slice(0, 4).map(camera).join("");
+    if (camsAllElem) camsAllElem.innerHTML = camNames.map(camera).join("");
 }
 
-function ampliar(n){alert(`Transmitiendo audio bidireccional a [${n}].\nMicrófono del guardia activado.`)}
+document.addEventListener('click', e => {
+    const cam = e.target.closest('[data-camara]');
+    if (cam) ampliar(cam.dataset.camara);
+});
 
-function hora(){return new Date().toLocaleTimeString("es-CO",{hour:"2-digit",minute:"2-digit",second:"2-digit"})}
-function logIA(msg, color="var(--texto)") {
+function ampliar(n) { alert(`Transmitiendo audio bidireccional a [${n}].\nMicrófono del guardia activado.`); }
+
+// ===================== SIMULADOR DE ANALÍTICA IA =====================
+function hora() { return new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit", second: "2-digit" }); }
+
+function logIA(msg, color = "var(--texto)") {
     const d = document.createElement("div");
     d.style.color = color;
     d.innerHTML = `<b>[${hora()}]</b> ${msg}`;
     const container = document.getElementById("iaFeed");
-    if(container) {
+    if (container) {
         container.prepend(d);
-        if(container.children.length > 30) container.lastChild.remove();
+        if (container.children.length > 30) container.lastChild.remove();
     }
 }
+
 function simularAnalitica() {
+    if (!tokenSesion) return;
     const torres = ["Torre A", "Torre B", "Torre C", "Torre D"];
     const pisos = ["Piso 1", "Piso 4", "Piso 8", "Sótano Parqueadero"];
     const eventos = [
-        {t: "NORMAL:", m: "Persona detectada caminando en pasillo.", c: "var(--suave)"},
-        {t: "LPR/PLACA:", m: "Vehículo autorizado cruzando barrera.", c: "var(--verde)"},
-        {t: "ALERTA:", m: "Movimiento inusual / Permanencia prolongada.", c: "var(--amarillo)"},
-        {t: "PELIGRO:", m: "Domiciliario detectado en TORRE INCORRECTA.", c: "var(--rojo)"},
-        {t: "BIOMETRÍA:", m: "Rostro validado. Puerta abierta.", c: "var(--azul)"}
+        { t: "NORMAL:", m: "Persona detectada caminando en pasillo.", c: "var(--suave)" },
+        { t: "LPR/PLACA:", m: "Vehículo autorizado cruzando barrera.", c: "var(--verde)" },
+        { t: "ALERTA:", m: "Movimiento inusual / Permanencia prolongada.", c: "var(--amarillo)" },
+        { t: "PELIGRO:", m: "Domiciliario detectado en TORRE INCORRECTA.", c: "var(--rojo)" },
+        { t: "BIOMETRÍA:", m: "Rostro validado. Puerta abierta.", c: "var(--azul)" }
     ];
-    const t = torres[Math.floor(Math.random()*torres.length)];
-    const p = pisos[Math.floor(Math.random()*pisos.length)];
-    const ev = eventos[Math.floor(Math.random()*eventos.length)];
+    const t = torres[Math.floor(Math.random() * torres.length)];
+    const p = pisos[Math.floor(Math.random() * pisos.length)];
+    const ev = eventos[Math.floor(Math.random() * eventos.length)];
     logIA(`<b>${t} - ${p}</b>: ${ev.t} ${ev.m}`, ev.c);
 }
 setInterval(simularAnalitica, 4500);
 
+// ===================== CAPTURA BIOMÉTRICA (WebRTC) =====================
 let localStream = null;
+
 async function iniciarCamaraResidente() {
-    try {
-        const video = document.getElementById('camaraResidente');
-        if(video && !localStream) {
-            localStream = await navigator.mediaDevices.getUserMedia({ video: { width: 300, height: 225 } });
-            video.srcObject = localStream;
-        }
-    } catch(e) {
-        document.getElementById('estadoCaptura').textContent = "Aviso: No se pudo acceder a la cámara.";
+    const estado = document.getElementById('estadoCaptura');
+    const video = document.getElementById('camaraResidente');
+    if (!video || localStream) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        estado.textContent = "Este navegador no permite usar la cámara (se requiere HTTPS). Puede guardar sin foto.";
+        return;
     }
+    try {
+        localStream = await navigator.mediaDevices.getUserMedia({ video: { width: 300, height: 225 } });
+        video.srcObject = localStream;
+        estado.textContent = "Cámara activa. Posicione el rostro.";
+    } catch (e) {
+        estado.textContent = "Aviso: no se pudo acceder a la cámara. Puede guardar el residente sin foto.";
+    }
+}
+
+function detenerCamaraResidente() {
+    if (localStream) {
+        localStream.getTracks().forEach(t => t.stop());
+        localStream = null;
+    }
+    const video = document.getElementById('camaraResidente');
+    if (video) video.srcObject = null;
 }
 
 function capturarRostro() {
     const video = document.getElementById('camaraResidente');
     const canvas = document.getElementById('canvasResidente');
+    if (!localStream || !video.videoWidth) {
+        alert("La cámara no está activa. Permita el acceso a la cámara o guarde el residente sin foto.");
+        return;
+    }
     canvas.width = 200;
     canvas.height = 150;
     const ctx = canvas.getContext('2d');
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const dataUrl = canvas.toDataURL('image/jpeg');
-    
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+
     document.getElementById('fotoRostroInput').value = dataUrl;
     document.getElementById('previewRostro').innerHTML = `<img src="${dataUrl}" style="width:100%; height:100%; object-fit:cover;">`;
     document.getElementById('estadoCaptura').textContent = "Fotografía facial capturada con éxito.";
 }
 
-function go(id){
-    if(id === 'conjuntos' && rolUsuarioActual !== 'admin') {
-        alert("Acceso denegado: Esta cuenta tiene restricciones de Guarda y no puede gestionar conjuntos.");
+// ===================== NAVEGACIÓN =====================
+function go(id, forzar = false) {
+    if (!forzar && id === 'conjuntos' && rolUsuarioActual !== 'admin') {
+        alert("Acceso denegado: esta cuenta tiene rol de Guarda y no puede gestionar conjuntos.");
         return;
     }
-    document.querySelectorAll(".view").forEach(x=>x.classList.remove("active"));
-    document.getElementById(id).classList.add("active");
-    document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x.dataset.page===id));
-    document.getElementById('crumb').textContent=document.querySelector(`[data-page="${id}"]`).textContent.trim();
-    if(id === 'residentes') {
-        iniciarCamaraResidente();
-    }
-    if(id === 'conjuntos') {
-        cargarTablaConjuntosAdmin();
-    }
-    window.scrollTo(0,0);
-}
-document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>go(b.dataset.page));
+    const vista = document.getElementById(id);
+    if (!vista) return;
+    document.querySelectorAll(".view").forEach(x => x.classList.remove("active"));
+    vista.classList.add("active");
+    document.querySelectorAll("nav button").forEach(x => x.classList.toggle("active", x.dataset.page === id));
+    const boton = document.querySelector(`[data-page="${id}"]`);
+    if (boton) document.getElementById('crumb').textContent = boton.textContent.trim();
 
-async function api(url,options={}){
-    const sep = url.includes("?")?"&":"?";
-    const r = await fetch(url+sep+"conjunto_id="+conjuntoActualId, {headers:{"Content-Type":"application/json"},...options});
-    if(!r.ok) { const err = await r.json(); throw new Error(err.detail || "Error en la petición"); }
-    return r.json();
-}
+    if (id === 'residentes') iniciarCamaraResidente();
+    else detenerCamaraResidente();
 
-async function recargar(){
+    if (id === 'conjuntos') cargarTablaConjuntosAdmin();
+    window.scrollTo(0, 0);
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => go(b.dataset.page));
+
+// ===================== CARGA DE DATOS DEL CONJUNTO =====================
+async function recargar() {
+    if (!tokenSesion) return;
     try {
         const [res, movs] = await Promise.all([api("/api/residentes"), api("/api/movimientos")]);
-        document.getElementById("movs").innerHTML=movs.length?movs.map(m=>`<tr><td>${m.hora}</td><td>${m.persona}</td><td>${m.tipo}</td><td>${m.evento}</td></tr>`).join(""):'<tr><td colspan="4">Sin registros en este conjunto.</td></tr>';
-        document.getElementById("anfitrion").innerHTML='<option value="">Selecciona residente...</option>'+res.map(r=>`<option value="${r.nombre}">${r.nombre} (Torre ${r.torre} - Apto ${r.apto})</option>`).join("");
-        
+
+        document.getElementById("movs").innerHTML = movs.length
+            ? movs.map(m => `<tr><td>${esc(m.hora)}</td><td>${esc(m.persona)}</td><td>${esc(m.tipo)}</td><td>${esc(m.evento)}</td></tr>`).join("")
+            : '<tr><td colspan="4" class="empty">Sin registros en este conjunto.</td></tr>';
+
+        document.getElementById("anfitrion").innerHTML = res.length
+            ? '<option value="">Selecciona residente...</option>' + res.map(r => `<option value="${esc(r.nombre)}">${esc(r.nombre)} (Torre ${esc(r.torre)} - Apto ${esc(r.apto)})</option>`).join("")
+            : '<option value="">No hay residentes registrados</option>';
+
         const tablaRes = document.getElementById("tablaResidentes");
-        if(tablaRes) {
-            tablaRes.innerHTML = res.length ? res.map(r => `
+        if (tablaRes) {
+            tablaRes.innerHTML = res.length ? res.map(r => {
+                const foto = r.foto_rostro && String(r.foto_rostro).startsWith('data:image/')
+                    ? `<img src="${esc(r.foto_rostro)}" style="width:35px; height:35px; border-radius:50%; object-fit:cover;">`
+                    : 'Sin foto';
+                return `
                 <tr>
-                    <td>${r.foto_rostro ? `<img src="${r.foto_rostro}" style="width:35px; height:35px; border-radius:50%; object-fit:cover;">` : 'Sin foto'}</td>
-                    <td><b>${r.nombre}</b></td>
-                    <td>Torre ${r.torre} - Apto ${r.apto}</td>
-                    <td><span style="background:#14345a; padding:3px 8px; border-radius:4px; color:var(--amarillo); font-weight:bold;">${r.placa || 'Sin Vehículo'}</span></td>
-                    <td><span style="background:#092212; padding:3px 8px; border-radius:4px; color:var(--verde); font-weight:bold;">${r.puesto || 'Sin Asignar'}</span></td>
-                </tr>
-            `).join("") : '<tr><td colspan="5" class="empty">No hay residentes registrados en este conjunto.</td></tr>';
+                    <td>${foto}</td>
+                    <td><b>${esc(r.nombre)}</b>${r.documento ? `<br><small style="color:var(--suave)">Doc: ${esc(r.documento)}</small>` : ''}</td>
+                    <td>Torre ${esc(r.torre)} - Apto ${esc(r.apto)}</td>
+                    <td><span style="background:#14345a; padding:3px 8px; border-radius:4px; color:var(--amarillo); font-weight:bold;">${esc(r.placa) || 'Sin Vehículo'}</span></td>
+                    <td><span style="background:#092212; padding:3px 8px; border-radius:4px; color:var(--verde); font-weight:bold;">${esc(r.puesto) || 'Sin Asignar'}</span></td>
+                </tr>`;
+            }).join("") : '<tr><td colspan="5" class="empty">No hay residentes registrados en este conjunto.</td></tr>';
         }
-    } catch(e) { console.error(e); }
+    } catch (e) {
+        console.error(e);
+    }
 }
 
-document.getElementById("fRes").onsubmit = async e => {
+// ===================== FORMULARIOS =====================
+function datosFormulario(form) {
+    const datos = Object.fromEntries(new FormData(form));
+    Object.keys(datos).forEach(k => { if (typeof datos[k] === 'string') datos[k] = datos[k].trim(); });
+    return datos;
+}
+
+async function enviarFormulario(form, accion) {
+    const boton = form.querySelector('button:not([type="button"])');
+    if (boton) boton.disabled = true;
+    try { await accion(); }
+    catch (err) { alert(err.message); }
+    finally { if (boton) boton.disabled = false; }
+}
+
+document.getElementById("fRes").onsubmit = e => {
     e.preventDefault();
-    try {
-        const formData = Object.fromEntries(new FormData(e.target));
-        await api("/api/residentes", {
-            method: "POST",
-            body: JSON.stringify(formData)
-        });
-        e.target.reset();
+    const form = e.target;
+    enviarFormulario(form, async () => {
+        try {
+            await api("/api/residentes", { method: "POST", body: JSON.stringify(datosFormulario(form)) });
+        } catch (err) {
+            throw new Error("Error al guardar: " + err.message);
+        }
+        form.reset();
         document.getElementById('fotoRostroInput').value = "";
         document.getElementById('previewRostro').innerHTML = "Sin foto";
-        recargar();
+        await recargar();
         alert("¡Residente, biometría, placa y parqueadero guardados exitosamente!");
-    } catch(err) {
-        alert("Error al guardar: " + err.message);
-    }
+    });
 };
 
-document.getElementById("fVis").onsubmit = async e => {
+document.getElementById("fVis").onsubmit = e => {
     e.preventDefault();
-    try {
-        await api("/api/visitantes",{method:"POST",body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});
-        e.target.reset();
-        recargar();
+    const form = e.target;
+    enviarFormulario(form, async () => {
+        await api("/api/visitantes", { method: "POST", body: JSON.stringify(datosFormulario(form)) });
+        form.reset();
+        await recargar();
         alert("Acceso peatonal / vehicular autorizado");
-    } catch(err){alert(err.message);}
+    });
 };
 
-document.getElementById("fDom").onsubmit = async e => {
+document.getElementById("fDom").onsubmit = e => {
     e.preventDefault();
-    try {
-        await api("/api/domicilios",{method:"POST",body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});
-        e.target.reset();
-        recargar();
+    const form = e.target;
+    enviarFormulario(form, async () => {
+        await api("/api/domicilios", { method: "POST", body: JSON.stringify(datosFormulario(form)) });
+        form.reset();
+        await recargar();
         alert("Domiciliario autorizado con éxito");
-    } catch(err){alert(err.message);}
+    });
 };
 
-document.getElementById("fConjunto").onsubmit = async e => {
+document.getElementById("fConjunto").onsubmit = e => {
     e.preventDefault();
-    const data = Object.fromEntries(new FormData(e.target));
-    try {
-        const r = await fetch('/api/conjuntos', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(data)});
-        if(!r.ok) {
-            const errJson = await r.json();
-            throw new Error(errJson.detail || "No se pudo crear el conjunto");
-        }
-        const resData = await r.json();
-        e.target.reset();
+    const form = e.target;
+    if (rolUsuarioActual !== 'admin') {
+        alert('Acceso denegado: solo un administrador puede crear conjuntos.');
+        return;
+    }
+    enviarFormulario(form, async () => {
+        const resData = await api('/api/conjuntos', { method: 'POST', body: JSON.stringify(datosFormulario(form)) });
+        form.reset();
         await cargarTablaConjuntosAdmin();
-
-        alert(`¡Conjunto "${resData.nombre}" creado con éxito!\n\nUsuario asignado: ${resData.username}\nYa puedes iniciar sesión con él.`);
-    } catch(err) { alert(err.message); }
+        const rolTxt = resData.rol === 'admin' ? 'Administrador' : 'Guarda';
+        alert(`¡Conjunto "${resData.nombre}" creado con éxito!\n\nUsuario asignado: ${resData.username}\nRol: ${rolTxt}\nYa puede iniciar sesión con esas credenciales.`);
+    });
 };
 
-document.getElementById("fPassChange").onsubmit = async e => {
+document.getElementById("fPassChange").onsubmit = e => {
     e.preventDefault();
-    const username = document.getElementById('cUser').value;
+    const form = e.target;
+    const username = document.getElementById('cUser').value.trim();
     const password_actual = document.getElementById('cActual').value;
     const password_nueva = document.getElementById('cNueva').value;
-    
-    try {
-        const r = await fetch('/api/cambiar-password', {
-            method: 'POST', headers:{'Content-Type':'application/json'},
-            body: JSON.stringify({username, password_actual, password_nueva})
+    enviarFormulario(form, async () => {
+        await api('/api/cambiar-password', {
+            method: 'POST',
+            body: JSON.stringify({ username, password_actual, password_nueva })
         });
-        if(!r.ok) {
-            const errJson = await r.json();
-            throw new Error(errJson.detail || "Error al cambiar contraseña");
-        }
-        alert("¡Contraseña actualizada correctamente!");
-        e.target.reset();
+        form.reset();
         document.getElementById('cUser').value = usernameActual;
-    } catch(err) { alert(err.message); }
+        alert("¡Contraseña actualizada correctamente!");
+    });
 };
 </script>
 </body>

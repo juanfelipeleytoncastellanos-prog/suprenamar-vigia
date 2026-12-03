@@ -13,25 +13,32 @@
 .panel { background:var(--panel); border:1px solid var(--borde); border-radius:14px; width:100%; max-width:520px; padding:35px; box-shadow: 0 0 40px rgba(77,182,255,0.2); }
 .btn { background:#167ec5; border:1px solid #3d9fe8; color:white; padding:12px; border-radius:8px; font-weight:bold; cursor:pointer; width:100%; margin-top:20px; font-size:14px; transition:background 0.2s; }
 .btn:hover { background:#126aa7; }
+.btn:disabled { opacity:.6; cursor:wait; }
 .formgrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:10px; }
 .field { margin-bottom:12px; grid-column: span 2; }
 .field.half { grid-column: span 1; }
 label { display:block; color:#9bb3cd; font-size:12px; margin-bottom:5px; font-weight:600; }
 input,select { width:100%; padding:11px; border:1px solid #2b4560; border-radius:8px; background:#091625; color:white; font-size:13px; outline:none; }
 input:focus, select:focus { border-color:var(--azul); }
+.opcional { color:var(--suave); font-weight:400; }
+@media (max-width: 520px) {
+  .panel { padding:22px; }
+  .field.half { grid-column: span 2; }
+}
 </style>
 </head>
 <body>
 
 <div class="panel">
     <div style="text-align:center; margin-bottom:25px;">
+        <img src="/static/logo.png" onerror="this.style.display='none'" alt="Suprenamar" style="width:70px;height:70px;object-fit:contain;margin-bottom:8px;filter:drop-shadow(0 0 10px rgba(255,200,87,0.5))">
         <h2 style="color:var(--azul); margin:0 0 5px 0; font-size:24px;">SUPRENAMAR</h2>
         <p style="color:var(--amarillo); font-size:11px; margin:0; letter-spacing:1px; text-transform:uppercase;">Portal Autónomo de Residentes</p>
     </div>
 
-    <form id="fResidentePortal">
+    <form id="fResidentePortal" class="formgrid">
         <div class="field">
-            <label>Seleccionar Conjunto Residencial</label>
+            <label for="pConjunto">Seleccionar Conjunto Residencial</label>
             <select id="pConjunto" required><option value="">Cargando conjuntos...</option></select>
         </div>
 
@@ -41,12 +48,12 @@ input:focus, select:focus { border-color:var(--azul); }
         </div>
 
         <div class="field half">
-            <label>Documento de Identidad</label>
+            <label>Documento de Identidad <span class="opcional">(opcional)</span></label>
             <input name="documento" placeholder="Número de cédula">
         </div>
 
         <div class="field half">
-            <label>Placa del Vehículo (Carro / Moto)</label>
+            <label>Placa del Vehículo <span class="opcional">(opcional)</span></label>
             <input name="placa" placeholder="Ej: ABC-123">
         </div>
 
@@ -61,25 +68,27 @@ input:focus, select:focus { border-color:var(--azul); }
         </div>
 
         <div class="field">
-            <label>Número de Puesto de Parqueadero Asignado</label>
+            <label>Puesto de Parqueadero Asignado <span class="opcional">(opcional)</span></label>
             <input name="puesto" placeholder="Ej: Puesto 45">
         </div>
 
         <div class="field" style="border-top:1px solid var(--borde); padding-top:15px; margin-top:10px;">
-            <label style="margin-bottom:8px;">Registro Biométrico Facial</label>
+            <label style="margin-bottom:8px;">Registro Biométrico Facial <span class="opcional">(opcional)</span></label>
             <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
-                <video id="camaraResidente" autoplay playsinline style="width:130px; height:100px; background:#000; border-radius:6px; object-fit:cover; border:1px solid var(--borde);"></video>
+                <video id="camaraResidente" autoplay playsinline muted style="width:130px; height:100px; background:#000; border-radius:6px; object-fit:cover; border:1px solid var(--borde);"></video>
                 <canvas id="canvasResidente" style="display:none;"></canvas>
-                <div style="flex:1; display:grid; gap:6px;">
+                <div style="flex:1; display:grid; gap:6px; min-width:140px;">
                     <button type="button" class="btn" style="margin:0; padding:8px; font-size:11px; background:#142943;" onclick="capturarRostro()">Tomar Foto Facial</button>
-                    <small id="estadoCaptura" style="color:var(--suave); font-size:11px;">Enfoque su rostro a la cámara.</small>
+                    <small id="estadoCaptura" style="color:var(--suave); font-size:11px;">Activando cámara...</small>
                 </div>
                 <div id="previewRostro" style="width:65px; height:65px; border-radius:6px; border:1px dashed var(--borde); display:flex; align-items:center; justify-content:center; color:var(--suave); font-size:9px; overflow:hidden;">Sin foto</div>
             </div>
         </div>
         <input type="hidden" name="foto_rostro" id="fotoRostroInput">
 
-        <button type="submit" class="btn">Guardar Registro en el Sistema</button>
+        <div class="field" style="margin-bottom:0;">
+            <button type="submit" class="btn">Guardar Registro en el Sistema</button>
+        </div>
     </form>
 
     <div style="text-align:center; margin-top:20px; border-top:1px solid var(--borde); padding-top:12px;">
@@ -90,23 +99,59 @@ input:focus, select:focus { border-color:var(--azul); }
 <script>
 let localStream = null;
 
+function esc(valor) {
+    return String(valor ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+// Lee la respuesta como texto y la convierte en JSON de forma segura.
+async function leerRespuesta(r) {
+    const texto = await r.text();
+    let data = {};
+    if (texto) {
+        try { data = JSON.parse(texto); }
+        catch (e) { data = { detail: r.ok ? texto : `Error del servidor (${r.status}). Intente de nuevo.` }; }
+    }
+    if (!r.ok) {
+        throw new Error(typeof data.detail === 'string' ? data.detail : `Error del servidor (${r.status}).`);
+    }
+    return data;
+}
+
 async function cargarConjuntos() {
+    const select = document.getElementById('pConjunto');
     try {
-        const r = await fetch('/api/conjuntos');
-        const conjuntos = await r.json();
-        const select = document.getElementById('pConjunto');
-        select.innerHTML = conjuntos.map(c => `<option value="${c.id}">${c.nombre}</option>`).join('');
-    } catch(e) { console.error("Error cargando conjuntos"); }
+        const conjuntos = await leerRespuesta(await fetch('/api/conjuntos'));
+        if (!Array.isArray(conjuntos) || !conjuntos.length) {
+            select.innerHTML = '<option value="">No hay conjuntos disponibles</option>';
+            return;
+        }
+        select.innerHTML = '<option value="">Seleccione su conjunto...</option>' +
+            conjuntos.map(c => `<option value="${Number(c.id)}">${esc(c.nombre)}</option>`).join('');
+        if (conjuntos.length === 1) select.value = String(conjuntos[0].id);
+    } catch (e) {
+        select.innerHTML = '<option value="">No se pudieron cargar los conjuntos (recargue la página)</option>';
+    }
 }
 cargarConjuntos();
 
 async function iniciarCamara() {
+    const estado = document.getElementById('estadoCaptura');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        estado.textContent = "Este navegador no permite usar la cámara. Puede registrarse sin foto.";
+        return;
+    }
     try {
         const video = document.getElementById('camaraResidente');
         localStream = await navigator.mediaDevices.getUserMedia({ video: { width: 200, height: 150 } });
         video.srcObject = localStream;
-    } catch(e) {
-        document.getElementById('estadoCaptura').textContent = "No se pudo activar la cámara.";
+        estado.textContent = "Enfoque su rostro a la cámara.";
+    } catch (e) {
+        estado.textContent = "No se pudo activar la cámara. Puede registrarse sin foto.";
     }
 }
 iniciarCamara();
@@ -114,12 +159,16 @@ iniciarCamara();
 function capturarRostro() {
     const video = document.getElementById('camaraResidente');
     const canvas = document.getElementById('canvasResidente');
+    if (!localStream || !video.videoWidth) {
+        alert("La cámara no está activa. Permita el acceso a la cámara o regístrese sin foto.");
+        return;
+    }
     canvas.width = 160;
     canvas.height = 120;
     const ctx = canvas.getContext('2d');
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const dataUrl = canvas.toDataURL('image/jpeg');
-    
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+
     document.getElementById('fotoRostroInput').value = dataUrl;
     document.getElementById('previewRostro').innerHTML = `<img src="${dataUrl}" style="width:100%; height:100%; object-fit:cover;">`;
     document.getElementById('estadoCaptura').textContent = "¡Rostro capturado con éxito!";
@@ -127,32 +176,39 @@ function capturarRostro() {
 
 document.getElementById('fResidentePortal').onsubmit = async (e) => {
     e.preventDefault();
+    const form = e.target;
     const conjunto_id = document.getElementById('pConjunto').value;
-    const formData = Object.fromEntries(new FormData(e.target));
-    
-    try {
-        const r = await fetch(`/api/residentes?conjunto_id=${conjunto_id}`, {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify(formData)
-        });
-        
-        const textResponse = await r.text();
-        let data;
-        try {
-            data = JSON.parse(textResponse);
-        } catch (err) {
-            data = { detail: textResponse };
-        }
+    if (!conjunto_id) {
+        alert("Seleccione su conjunto residencial.");
+        return;
+    }
+    const formData = Object.fromEntries(new FormData(form));
+    Object.keys(formData).forEach(k => { if (typeof formData[k] === 'string') formData[k] = formData[k].trim(); });
 
-        if(!r.ok) throw new Error(data.detail || "Error al registrar los datos en el servidor.");
+    const boton = form.querySelector('button[type="submit"]');
+    boton.disabled = true;
+    try {
+        let r;
+        try {
+            r = await fetch(`/api/residentes?conjunto_id=${encodeURIComponent(conjunto_id)}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(formData)
+            });
+        } catch (err) {
+            throw new Error("Sin conexión con el servidor. Verifique su internet.");
+        }
+        await leerRespuesta(r);
 
         alert("¡Registro exitoso! Su biometría facial, vehículo y puesto de parqueadero han quedado guardados en el sistema del conjunto.");
-        e.target.reset();
+        form.reset();
+        document.getElementById('pConjunto').value = conjunto_id;
         document.getElementById('fotoRostroInput').value = "";
         document.getElementById('previewRostro').innerHTML = "Sin foto";
-    } catch(err) {
+    } catch (err) {
         alert("Error: " + err.message);
+    } finally {
+        boton.disabled = false;
     }
 };
 </script>
