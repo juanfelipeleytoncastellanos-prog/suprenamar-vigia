@@ -266,6 +266,53 @@ select { appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns=
   .clock, .user-txt small { display:none }
 }
 @media (max-width: 520px) { .kpis { grid-template-columns:1fr 1fr } .kpi { padding:13px } .kpi svg { display:none } #camsAll, .cameras { grid-template-columns:1fr } }
+/* Parqueadero 3D */
+.btn-sm { padding:6px 11px; font-size:12px }
+.parq-kpis .kpi input { width:100%; margin-top:6px }
+.parq-kpis .kpi > div { width:100% }
+.parq-kpis small { color:var(--muted); font-size:12px }
+.parq-escena { position:relative; height:540px; overflow:hidden; perspective:1600px; perspective-origin:50% 35%; cursor:grab; touch-action:none; user-select:none;
+  background:radial-gradient(ellipse at 50% 30%, #17263b 0%, #0a121f 70%); border-radius:var(--radius) var(--radius) 0 0 }
+.parq-escena:active { cursor:grabbing }
+.parq-camara { position:absolute; left:50%; top:46%; width:0; height:0; transform-style:preserve-3d; transition:transform .25s ease-out }
+.parq-escena:active .parq-camara { transition:none }
+.parq-piso { position:absolute; transform:translate(-50%,-50%); transform-style:preserve-3d; display:flex; gap:34px; padding:26px 30px;
+  background:repeating-linear-gradient(45deg, #2b3340 0 6px, #29313d 6px 12px); border:6px solid #4a5566; border-radius:18px; box-shadow:0 0 0 2px #1b2230 }
+.parq-vacio { padding:40px; color:var(--muted); width:420px; text-align:center }
+.zona { transform-style:preserve-3d; display:flex; flex-direction:column }
+.zona-titulo { font-weight:800; letter-spacing:6px; font-size:20px; color:rgba(255,255,255,.28); padding:0 4px 10px }
+.fila { display:grid; gap:0; transform-style:preserve-3d }
+.carril { height:58px; margin:2px 0; background:linear-gradient(90deg, transparent 0 46%, transparent 54%),
+  repeating-linear-gradient(90deg, rgba(255,214,90,.55) 0 26px, transparent 26px 50px) center / 100% 3px no-repeat, #232a35; border-radius:4px }
+.puesto { position:relative; width:64px; height:110px; transform-style:preserve-3d; border-left:2px solid rgba(255,255,255,.75); cursor:pointer }
+.fila .puesto:last-child { border-right:2px solid rgba(255,255,255,.75) }
+.puesto::before { content:""; position:absolute; inset:4px; border-radius:6px; background:var(--pc, transparent); opacity:.22 }
+.puesto.asignado { --pc:#3ba7ff } .puesto.visita { --pc:#34d399 } .puesto.libre { --pc:transparent }
+.puesto .num { position:absolute; left:0; right:0; bottom:6px; text-align:center; font:800 15px var(--mono); color:rgba(255,255,255,.85) }
+.puesto .placa-piso { position:absolute; left:50%; top:6px; transform:translateX(-50%); font:700 8.5px var(--mono); color:#1a1a1a; background:#ffd65a; padding:1px 4px; border-radius:3px; white-space:nowrap }
+.puesto.inv .num { bottom:auto; top:6px } .puesto.inv .placa-piso { top:auto; bottom:6px }
+.puesto.inv .vehiculo-3d { transform:rotateZ(180deg) }
+.vehiculo-3d { position:absolute; inset:0; transform-style:preserve-3d }
+.puesto.sel::after, .puesto.encontrado::after { content:""; position:absolute; inset:2px; border-radius:8px; border:3px solid #ffd65a; box-shadow:0 0 18px rgba(255,214,90,.7); animation:pulso-parq 1.2s infinite }
+.puesto.atenuado .vehiculo-3d { opacity:.25 }
+@keyframes pulso-parq { 50% { box-shadow:0 0 4px rgba(255,214,90,.2) } }
+.caja { position:absolute; left:50%; top:50%; transform-style:preserve-3d; transform:translate(-50%, calc(-50% + var(--y))) translateZ(var(--z)) }
+.caja i { position:absolute; display:block; background:var(--col) }
+.caja .f-top { inset:0; background:var(--techo); transform:translateZ(var(--h)); border-radius:4px; box-shadow:inset 0 0 0 1px rgba(255,255,255,.12) }
+.caja .f-s { left:0; top:100%; width:100%; height:var(--h); transform-origin:top; transform:rotateX(90deg); background:color-mix(in srgb, var(--col) 78%, #000) }
+.caja .f-n { left:0; bottom:100%; width:100%; height:var(--h); transform-origin:bottom; transform:rotateX(-90deg); background:color-mix(in srgb, var(--col) 62%, #000) }
+.caja .f-e { top:0; left:100%; height:100%; width:var(--h); transform-origin:left; transform:rotateY(-90deg); background:color-mix(in srgb, var(--col) 85%, #000) }
+.caja .f-o { top:0; right:100%; height:100%; width:var(--h); transform-origin:right; transform:rotateY(90deg); background:color-mix(in srgb, var(--col) 70%, #000) }
+.caja.carroceria .f-top { border-radius:8px }
+.caja.cabina .f-top { border-radius:6px; background:color-mix(in srgb, var(--techo) 92%, #fff) }
+.parq-zoom { position:absolute; right:14px; top:14px; display:grid; gap:6px; z-index:2 }
+.parq-zoom .btn { width:36px; height:36px; padding:0; font-size:18px }
+.parq-leyenda { position:absolute; left:14px; bottom:12px; display:flex; flex-wrap:wrap; gap:14px; font-size:12px; color:var(--soft); z-index:2; pointer-events:none }
+.parq-leyenda i { display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:6px; vertical-align:-1px }
+.parq-detalle { padding:14px 18px; border-top:1px solid var(--line); font-size:13.5px; color:var(--soft); display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center }
+.parq-detalle b { color:var(--text, #e6edf7) }
+.pq-vehs { display:flex; flex-wrap:wrap; gap:10px; width:100% }
+@media (max-width: 700px) { .parq-escena { height:420px } }
 /* Fotos en visitantes y domiciliarios */
 .form-con-foto { display:grid; grid-template-columns:1fr 150px; gap:18px; align-items:start }
 .form-con-foto > div:last-child > label { display:block; font-size:12px; font-weight:600; color:var(--soft); margin-bottom:6px; text-align:center }
@@ -379,6 +426,7 @@ select { appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns=
     <button data-page="camaras" id="navCamarasBtn"><svg class="i"><use href="#i-cam"/></svg><span class="nav-label">Cámaras en vivo</span></button>
     <button data-page="residentes"><svg class="i"><use href="#i-users"/></svg><span class="nav-label">Residentes</span></button>
     <button data-page="vehiculos"><svg class="i"><use href="#i-car"/></svg><span class="nav-label">Vehículos</span></button>
+    <button data-page="parqueadero"><svg class="i"><use href="#i-grid"/></svg><span class="nav-label">Parqueadero</span></button>
     <button data-page="visitantes"><svg class="i"><use href="#i-door"/></svg><span class="nav-label">Acceso de visitantes</span></button>
     <button data-page="domicilios"><svg class="i"><use href="#i-box"/></svg><span class="nav-label">Domiciliarios</span></button>
     <button data-page="conjuntos" id="navConjuntosBtn" style="display:none"><svg class="i"><use href="#i-building"/></svg><span class="nav-label">Gestión de conjuntos</span></button>
@@ -520,6 +568,52 @@ select { appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns=
   </div>
 </section>
 
+<!-- PARQUEADERO -->
+<section class="view" id="parqueadero">
+  <div class="heading">
+    <div><h1>Parqueadero</h1><div class="sub">Puestos asignados a cada apartamento y puestos ocupados por visitantes. Arrastre la vista para girarla.</div></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn" type="button" id="btnVista2D"><svg class="i"><use href="#i-grid"/></svg>Vista desde arriba</button>
+      <button class="btn" type="button" id="btnVista3D"><svg class="i"><use href="#i-car"/></svg>Vista 3D</button>
+    </div>
+  </div>
+
+  <div class="kpis parq-kpis">
+    <div class="kpi"><div><small>Puestos de residentes</small><b id="pqResTotal">0</b><span id="pqResDetalle">—</span></div></div>
+    <div class="kpi"><div><small>Puestos asignados</small><b id="pqResAsignados">0</b><span id="pqResLibres">—</span></div></div>
+    <div class="kpi"><div><small>Visitantes adentro</small><b id="pqVisOcupados">0</b><span id="pqVisLibres">—</span></div></div>
+    <div class="kpi"><div><small>Buscar placa, torre o apto</small><input id="pqBuscar" placeholder="Ej: ABC123 o 2-301" autocomplete="off"></div></div>
+  </div>
+
+  <div class="panel" style="margin-bottom:18px">
+    <div class="parq-escena" id="parqEscena" title="Arrastre para girar">
+      <div class="parq-camara" id="parqCamara"><div class="parq-piso" id="parqPiso"></div></div>
+      <div class="parq-zoom">
+        <button type="button" class="btn" data-zoom="1" aria-label="Acercar">+</button>
+        <button type="button" class="btn" data-zoom="-1" aria-label="Alejar">−</button>
+      </div>
+      <div class="parq-leyenda">
+        <span><i style="background:#3ba7ff"></i>Asignado a residente</span>
+        <span><i style="background:#34d399"></i>Visitante adentro</span>
+        <span><i style="background:#3a4658"></i>Libre</span>
+      </div>
+    </div>
+    <div class="parq-detalle" id="parqDetalle">Toque un puesto para ver de quién es.</div>
+  </div>
+
+  <div class="panel" id="panelAjusteParq">
+    <div class="panelhead"><div class="ttl"><svg class="i"><use href="#i-grid"/></svg><div><h2>Puestos del conjunto</h2><small>Cuántos parqueaderos tiene el conjunto. El sistema rechaza números que no existan o que ya tengan dueño.</small></div></div></div>
+    <div class="body">
+      <form id="fParq" class="ia-fila">
+        <div class="field" style="max-width:220px"><label>Puestos de residentes</label><input name="residentes" type="number" min="0" max="500" required></div>
+        <div class="field" style="max-width:220px"><label>Puestos de visitantes</label><input name="visitantes" type="number" min="0" max="100" required></div>
+        <button class="btn primary"><svg class="i"><use href="#i-check"/></svg>Guardar</button>
+        <small class="none">Residentes: puestos 1, 2, 3… · Visitantes: V1, V2, V3… · 0 en residentes = solo los que registren los residentes.</small>
+      </form>
+    </div>
+  </div>
+</section>
+
 <!-- VISITANTES -->
 <section class="view" id="visitantes">
   <div class="heading"><div><h1>Acceso de visitantes</h1><div class="sub">Autorice el ingreso peatonal o vehicular a nombre de un residente, con foto del visitante.</div></div></div>
@@ -532,6 +626,7 @@ select { appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns=
             <div class="field full"><label>Nombre del visitante</label><input name="nombre" placeholder="Nombre completo" required></div>
             <div class="field"><label>Residente que autoriza</label><select name="anfitrion" id="anfitrion" required><option value="">Cargando residentes...</option></select></div>
             <div class="field"><label>Placa del visitante <span class="opt">(opcional)</span></label><input name="placa" placeholder="Ej: XYZ123"></div>
+            <div class="field"><label>Parqueadero de visitantes <span class="opt">(si trae vehículo)</span></label><select name="puesto" id="puestoVisitante"><option value="">Sin vehículo / no parquea</option></select></div>
           </div>
           <div><label>Foto <span class="opt">(opcional)</span></label><div id="fotoVisitante"></div></div>
         </div>
@@ -541,8 +636,8 @@ select { appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns=
   </div>
   <div class="panel">
     <div class="panelhead"><div class="ttl"><svg class="i"><use href="#i-users"/></svg><h2>Visitantes recientes</h2></div></div>
-    <div class="table-wrap"><table><thead><tr><th>Visitante</th><th>Visita a</th><th>Placa</th><th>Hora</th></tr></thead>
-    <tbody id="tablaVisitantes"><tr><td colspan="4" class="empty">Cargando...</td></tr></tbody></table></div>
+    <div class="table-wrap"><table><thead><tr><th>Visitante</th><th>Visita a</th><th>Placa</th><th>Parqueadero</th><th>Entrada</th><th>Salida</th></tr></thead>
+    <tbody id="tablaVisitantes"><tr><td colspan="6" class="empty">Cargando...</td></tr></tbody></table></div>
   </div>
 </section>
 
@@ -1376,7 +1471,8 @@ function go(id, forzar = false) {
     if (boton) document.getElementById('crumb').textContent = boton.textContent.trim();
 
     if (id === 'vehiculos') cargarVehiculos();
-    if (id === 'visitantes') cargarVisitantes();
+    if (id === 'visitantes') { cargarVisitantes(); cargarPuestosVisitante(); }
+    if (id === 'parqueadero') cargarParqueadero();
     if (id === 'domicilios') cargarDomicilios();
     if (id === 'camaras') { pintarAjusteColor(); cargarDetecciones(); }
 
@@ -1613,7 +1709,7 @@ document.getElementById("fVis").onsubmit = e => {
         await api("/api/visitantes", { method: "POST", body: JSON.stringify({ ...datosFormulario(form), foto_rostro: fotoVisitante.valor() }) });
         form.reset();
         fotoVisitante.reiniciar();
-        await Promise.all([recargar(), cargarVisitantes()]);
+        await Promise.all([recargar(), cargarVisitantes(), cargarPuestosVisitante()]);
         notificar("Acceso autorizado. Torniquete / barrera abiertos.");
     });
 };
@@ -1650,9 +1746,11 @@ async function cargarVisitantes() {
             <td><div class="persona-celda">${miniFoto(v.foto_rostro, v.nombre)}<b>${esc(v.nombre)}</b></div></td>
             <td>${esc(v.anfitrion)}</td>
             <td>${v.placa ? `<span class="plate">${esc(v.placa)}</span>` : '<span class="none">—</span>'}</td>
-            <td class="mono">${esc(v.hora)}</td></tr>`).join('')
-            : '<tr><td colspan="4" class="empty">Todavía no hay visitantes registrados.</td></tr>';
-    } catch (e) { cuerpo.innerHTML = `<tr><td colspan="4" class="empty">${esc(e.message)}</td></tr>`; }
+            <td>${v.puesto ? `<span class="badge" style="--c:${v.salida ? '#8597b2' : '#34d399'}">${esc(v.puesto)}</span>` : '<span class="none">—</span>'}</td>
+            <td class="mono">${esc(v.hora)}</td>
+            <td>${v.salida ? `<span class="mono">${esc(v.salida)}</span>` : `<button class="btn btn-sm" type="button" data-salida-visitante="${v.id}">Registrar salida</button>`}</td></tr>`).join('')
+            : '<tr><td colspan="6" class="empty">Todavía no hay visitantes registrados.</td></tr>';
+    } catch (e) { cuerpo.innerHTML = `<tr><td colspan="6" class="empty">${esc(e.message)}</td></tr>`; }
 }
 
 async function cargarDomicilios() {
@@ -1678,6 +1776,241 @@ document.addEventListener('click', e => {
     fondo.innerHTML = `<figure><img src="${esc(img.src)}" alt=""><figcaption>${esc(img.dataset.verFoto)}</figcaption></figure>`;
     fondo.onclick = () => fondo.remove();
     document.body.appendChild(fondo);
+});
+
+// ===================== PARQUEADERO (VISTA 3D) =====================
+let parqDatos = null;
+const vistaParq = { rx: 55, rz: -22, zoom: 1, auto: true };
+
+const COLOR_CARRO = {
+    blanco: '#e9edf2', negro: '#1d2027', gris: '#7b8594', plata: '#b8c0cb', plateado: '#b8c0cb', rojo: '#d33a3a',
+    vinotinto: '#7a1f2b', azul: '#2f6fd6', verde: '#2f9e62', amarillo: '#f2c94c', naranja: '#f08a24', cafe: '#7a5235',
+    café: '#7a5235', marron: '#7a5235', marrón: '#7a5235', beige: '#d8c7a3', dorado: '#c9a54a', morado: '#7b4fd1'
+};
+function colorCarro(texto) {
+    const t = (texto || '').toLowerCase();
+    for (const [k, v] of Object.entries(COLOR_CARRO)) if (t.includes(k)) return v;
+    return '#9aa6b6';
+}
+
+// Caja 3D hecha con 5 caras (arriba y 4 lados).
+function caja(w, l, h, color, { z = 0, y = 0, techo = null, clase = '' } = {}) {
+    return `<div class="caja ${clase}" style="width:${w}px;height:${l}px;--h:${h}px;--col:${color};--techo:${techo || color};--z:${z}px;--y:${y}px">
+        <i class="f-top"></i><i class="f-n"></i><i class="f-s"></i><i class="f-e"></i><i class="f-o"></i></div>`;
+}
+
+function vehiculo3D(tipo, color) {
+    if (tipo === 'Moto') return caja(14, 46, 18, color, { clase: 'moto' }) + caja(10, 14, 8, '#20242c', { z: 18, y: 8 });
+    if (tipo === 'Bicicleta') return caja(5, 40, 14, color);
+    // Carro: carrocería + cabina con vidrios.
+    return caja(38, 78, 13, color, { clase: 'carroceria' }) +
+        caja(32, 38, 11, '#1e3346', { z: 13, y: 4, techo: color, clase: 'cabina' });
+}
+
+function puestoHTML(p, invertido) {
+    const v = p.vehiculo;
+    const contenido = v ? vehiculo3D(v.tipo, v.color) : '';
+    return `<div class="puesto ${p.clase} ${invertido ? 'inv' : ''}" data-puesto="${esc(p.puesto)}" data-busca="${esc(p.busca)}">
+        <b class="num">${esc(p.puesto)}</b>
+        ${v && v.placa ? `<span class="placa-piso">${esc(v.placa)}</span>` : ''}
+        <div class="vehiculo-3d">${contenido}</div>
+      </div>`;
+}
+
+function zonaHTML(titulo, puestos) {
+    if (!puestos.length) return '';
+    const columnas = Math.min(10, Math.max(4, Math.ceil(Math.sqrt(puestos.length * 2))));
+    let html = `<div class="zona"><div class="zona-titulo">${esc(titulo)}</div>`;
+    for (let i = 0, fila = 0; i < puestos.length; i += columnas, fila++) {
+        const invertido = fila % 2 === 1;
+        html += `<div class="fila" style="grid-template-columns:repeat(${columnas},64px)">` +
+            puestos.slice(i, i + columnas).map(p => puestoHTML(p, invertido)).join('') + '</div>';
+        if (invertido || i + columnas >= puestos.length) html += '<div class="carril"></div>';
+    }
+    return html + '</div>';
+}
+
+function puestosParaVista(d) {
+    const res = d.residentes.map(p => {
+        const v = (p.vehiculos || [])[0];
+        return {
+            puesto: p.puesto,
+            clase: p.asignado ? 'asignado' : 'libre',
+            vehiculo: v ? { tipo: v.tipo, placa: v.placa, color: colorCarro(v.color) } : null,
+            busca: [p.puesto, p.torre, p.apto, `${p.torre}-${p.apto}`, p.titular, ...(p.vehiculos || []).map(x => x.placa)].join(' ').toLowerCase(),
+            info: p
+        };
+    });
+    const vis = d.visitantes.map(p => ({
+        puesto: p.puesto,
+        clase: p.ocupado ? 'visita' : 'libre',
+        vehiculo: p.ocupado ? { tipo: 'Carro', placa: p.visitante.placa, color: '#cfd6df' } : null,
+        busca: [p.puesto, p.visitante ? p.visitante.placa : '', p.visitante ? p.visitante.nombre : ''].join(' ').toLowerCase(),
+        info: p
+    }));
+    return { res, vis };
+}
+
+function aplicarVistaParq() {
+    const cam = document.getElementById('parqCamara');
+    cam.style.transform = `rotateX(${vistaParq.rx}deg) rotateZ(${vistaParq.rz}deg) scale(${vistaParq.zoom})`;
+}
+
+function ajustarZoomParq() {
+    const escena = document.getElementById('parqEscena');
+    const piso = document.getElementById('parqPiso');
+    if (!escena.clientWidth || !piso.offsetWidth) return;
+    // Margen extra porque la perspectiva agranda el lado más cercano.
+    const z = 0.8 * Math.min(escena.clientWidth / (piso.offsetWidth + 60), escena.clientHeight / (piso.offsetHeight * 0.75 + 60));
+    vistaParq.zoom = Math.max(0.3, Math.min(1.4, z));
+    aplicarVistaParq();
+}
+
+async function cargarParqueadero() {
+    try {
+        parqDatos = await api('/api/parqueadero');
+    } catch (e) {
+        document.getElementById('parqDetalle').textContent = e.message;
+        return;
+    }
+    const d = parqDatos;
+    const { res, vis } = puestosParaVista(d);
+    document.getElementById('parqPiso').innerHTML =
+        zonaHTML('RESIDENTES', res) + zonaHTML('VISITANTES', vis) ||
+        '<div class="parq-vacio">Todavía no hay puestos. Configure abajo cuántos parqueaderos tiene el conjunto.</div>';
+
+    const asignados = d.residentes.filter(p => p.asignado).length;
+    const ocupados = d.visitantes.filter(p => p.ocupado).length;
+    document.getElementById('pqResTotal').textContent = d.residentes.length;
+    document.getElementById('pqResDetalle').textContent = d.ajuste.residentes ? `Puestos 1 al ${d.ajuste.residentes}` : 'Según lo registrado';
+    document.getElementById('pqResAsignados').textContent = asignados;
+    document.getElementById('pqResLibres').textContent = `${d.residentes.length - asignados} sin asignar`;
+    document.getElementById('pqVisOcupados').textContent = `${ocupados} / ${d.visitantes.length}`;
+    document.getElementById('pqVisLibres').textContent = `${d.visitantes.length - ocupados} puestos libres`;
+
+    const f = document.getElementById('fParq');
+    f.residentes.value = d.ajuste.residentes;
+    f.visitantes.value = d.ajuste.visitantes;
+    document.getElementById('panelAjusteParq').style.display = (rolUsuarioActual === 'admin' || esGeneral()) ? '' : 'none';
+
+    filtrarParq();
+    setTimeout(() => { if (vistaParq.auto) ajustarZoomParq(); else aplicarVistaParq(); }, 30);
+}
+
+function detallePuesto(numero) {
+    if (!parqDatos) return;
+    const caja = document.getElementById('parqDetalle');
+    document.querySelectorAll('.puesto.sel').forEach(x => x.classList.remove('sel'));
+    const el = document.querySelector(`.puesto[data-puesto="${CSS.escape(numero)}"]`);
+    if (el) el.classList.add('sel');
+    const r = parqDatos.residentes.find(p => p.puesto === numero);
+    const v = parqDatos.visitantes.find(p => p.puesto === numero);
+    if (r) {
+        caja.innerHTML = r.asignado
+            ? `<b>Puesto ${esc(r.puesto)}</b> · Torre ${esc(r.torre)}, Apto ${esc(r.apto)} · ${esc(r.titular)}
+               <div class="pq-vehs">${r.vehiculos.map(x => `<span>${x.placa ? `<span class="plate">${esc(x.placa)}</span>` : ''} ${esc(x.tipo)} ${esc([x.marca, x.color].filter(Boolean).join(' · '))}</span>`).join('')}</div>
+               ${r.fuera_de_plano ? '<div class="none">Este número no está dentro de los puestos configurados del conjunto.</div>' : ''}`
+            : `<b>Puesto ${esc(r.puesto)}</b> · Libre: ningún apartamento lo tiene asignado.`;
+    } else if (v) {
+        caja.innerHTML = v.ocupado
+            ? `<b>Puesto ${esc(v.puesto)}</b> (visitantes) · ${esc(v.visitante.nombre)} visita a ${esc(v.visitante.anfitrion)} ·
+               <span class="plate">${esc(v.visitante.placa)}</span> · entró ${esc(v.visitante.hora)}
+               <button class="btn btn-sm" type="button" data-salida-visitante="${v.visitante.id}">Registrar salida</button>`
+            : `<b>Puesto ${esc(v.puesto)}</b> (visitantes) · Libre.`;
+    }
+}
+
+function filtrarParq() {
+    const q = document.getElementById('pqBuscar').value.trim().toLowerCase().replace(/\s+/g, ' ');
+    const qPlaca = q.replace(/[^a-z0-9]/g, '');
+    let primero = null;
+    document.querySelectorAll('#parqPiso .puesto').forEach(el => {
+        const b = el.dataset.busca;
+        const coincide = q && (b.includes(q) || (qPlaca.length >= 3 && b.replace(/[^a-z0-9 ]/g, '').split(' ').some(w => w.includes(qPlaca))));
+        el.classList.toggle('encontrado', !!coincide);
+        el.classList.toggle('atenuado', !!q && !coincide);
+        if (coincide && !primero) primero = el.dataset.puesto;
+    });
+    if (primero) detallePuesto(primero);
+}
+document.getElementById('pqBuscar').addEventListener('input', filtrarParq);
+
+// Girar con el mouse o el dedo; un toque sin arrastrar abre el detalle del puesto.
+(function () {
+    const escena = document.getElementById('parqEscena');
+    let inicio = null;
+    escena.addEventListener('pointerdown', e => {
+        if (e.target.closest('button')) return;
+        inicio = { x: e.clientX, y: e.clientY, rx: vistaParq.rx, rz: vistaParq.rz, movio: false };
+        escena.setPointerCapture(e.pointerId);
+    });
+    escena.addEventListener('pointermove', e => {
+        if (!inicio) return;
+        const dx = e.clientX - inicio.x, dy = e.clientY - inicio.y;
+        if (Math.abs(dx) + Math.abs(dy) > 5) inicio.movio = true;
+        vistaParq.rz = inicio.rz + dx * 0.35;
+        vistaParq.rx = Math.max(0, Math.min(72, inicio.rx - dy * 0.3));
+        aplicarVistaParq();
+    });
+    escena.addEventListener('pointerup', e => {
+        if (inicio && !inicio.movio) {
+            escena.releasePointerCapture(e.pointerId);
+            const debajo = document.elementFromPoint(e.clientX, e.clientY);
+            const p = debajo && debajo.closest('.puesto');
+            if (p) detallePuesto(p.dataset.puesto);
+        }
+        inicio = null;
+    });
+    escena.addEventListener('wheel', e => {
+        e.preventDefault();
+        vistaParq.auto = false;
+        vistaParq.zoom = Math.max(0.3, Math.min(2.2, vistaParq.zoom * (e.deltaY < 0 ? 1.1 : 0.9)));
+        aplicarVistaParq();
+    }, { passive: false });
+    escena.querySelectorAll('[data-zoom]').forEach(b => b.onclick = () => {
+        vistaParq.auto = false;
+        vistaParq.zoom = Math.max(0.3, Math.min(2.2, vistaParq.zoom * (b.dataset.zoom === '1' ? 1.2 : 0.83)));
+        aplicarVistaParq();
+    });
+})();
+document.getElementById('btnVista2D').onclick = () => { vistaParq.rx = 0; vistaParq.rz = 0; aplicarVistaParq(); };
+document.getElementById('btnVista3D').onclick = () => { vistaParq.rx = 55; vistaParq.rz = -22; vistaParq.auto = true; ajustarZoomParq(); };
+window.addEventListener('resize', () => { if (vistaParq.auto && document.getElementById('parqueadero').classList.contains('active')) ajustarZoomParq(); });
+
+document.getElementById('fParq').onsubmit = e => {
+    e.preventDefault();
+    const form = e.target;
+    enviarFormulario(form, async () => {
+        await api('/api/parqueadero', { method: 'PUT', body: JSON.stringify({ residentes: Number(form.residentes.value), visitantes: Number(form.visitantes.value) }) });
+        vistaParq.auto = true;
+        await Promise.all([cargarParqueadero(), cargarPuestosVisitante()]);
+        notificar('Puestos del parqueadero guardados.');
+    });
+};
+
+// ----- Puesto del visitante y salida -----
+async function cargarPuestosVisitante() {
+    const sel = document.getElementById('puestoVisitante');
+    try {
+        const d = await api('/api/parqueadero');
+        const libres = d.visitantes.filter(p => !p.ocupado);
+        sel.innerHTML = '<option value="">Sin vehículo / no parquea</option>' +
+            libres.map(p => `<option value="${esc(p.puesto)}">Puesto ${esc(p.puesto)}</option>`).join('') +
+            (d.visitantes.length && !libres.length ? '<option value="" disabled>Parqueadero de visitantes lleno</option>' : '');
+    } catch (e) { /* se deja la lista anterior */ }
+}
+
+document.addEventListener('click', e => {
+    const b = e.target.closest('[data-salida-visitante]');
+    if (!b) return;
+    b.disabled = true;
+    api(`/api/visitantes/${b.dataset.salidaVisitante}/salida`, { method: 'POST' })
+        .then(() => {
+            notificar('Salida registrada. El parqueadero quedó libre.');
+            return Promise.all([cargarVisitantes(), cargarPuestosVisitante(), recargar(),
+                document.getElementById('parqueadero').classList.contains('active') ? cargarParqueadero() : null]);
+        })
+        .catch(err => { notificar(err.message, 'error'); b.disabled = false; });
 });
 
 // ===================== IA: BÚSQUEDA POR COLOR EN LAS CÁMARAS =====================

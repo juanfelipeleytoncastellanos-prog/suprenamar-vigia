@@ -233,6 +233,13 @@ def inicializar_db():
         asegurar_columna(db, "visitantes", "placa", "TEXT DEFAULT ''")
         asegurar_columna(db, "visitantes", "foto_rostro", "TEXT DEFAULT ''")
         asegurar_columna(db, "domicilios", "foto_rostro", "TEXT DEFAULT ''")
+        asegurar_columna(db, "visitantes", "puesto", "TEXT DEFAULT ''")
+        asegurar_columna(db, "visitantes", "salida", "TEXT DEFAULT ''")
+        # Puestos escritos antes en formatos distintos ("P-012", "puesto 12") quedan como "12".
+        for fila in db.execute("SELECT id, puesto FROM residente_vehiculos WHERE puesto <> ''").fetchall():
+            nuevo = normalizar_puesto(fila["puesto"])
+            if nuevo != fila["puesto"]:
+                db.execute("UPDATE residente_vehiculos SET puesto = ? WHERE id = ?", (nuevo, fila["id"]))
         # Ajustes de cada conjunto (por ejemplo, el color que la IA busca en las cámaras).
         db.execute("""
             CREATE TABLE IF NOT EXISTS ajustes (
@@ -293,6 +300,21 @@ def inicializar_db():
 def normalizar_placa(placa: Optional[str]) -> str:
     """'abc-123 ' -> 'ABC123' (para buscar y comparar placas sin importar guiones o espacios)."""
     return "".join(ch for ch in (placa or "").upper() if ch.isalnum())
+
+
+def normalizar_puesto(puesto: Optional[str]) -> str:
+    """'p-012', 'Puesto 12', ' 12 ' -> '12'; 'v3' -> 'V3'; otros textos en mayúscula y sin espacios dobles."""
+    import re
+    texto = " ".join((puesto or "").upper().split())
+    if not texto:
+        return ""
+    m = re.fullmatch(r"(?:P|PUESTO|PARQ(?:UEADERO)?)?\s*[-#.]?\s*0*(\d{1,4})", texto)
+    if m:
+        return m.group(1) or "0"
+    m = re.fullmatch(r"V\s*[-#.]?\s*0*(\d{1,3})", texto)
+    if m:
+        return "V" + (m.group(1) or "0")
+    return texto[:12]
 
 
 def foto_valida(foto: Optional[str]) -> str:
@@ -388,6 +410,12 @@ class Visitante(EntradaTexto):
     tipo: Optional[str] = "Visitante"
     placa: Optional[str] = ""
     foto_rostro: Optional[str] = ""
+    puesto: Optional[str] = ""
+
+
+class AjusteParqueadero(BaseModel):
+    residentes: int = 0   # puestos numerados 1..N para residentes (0 = solo los que registren)
+    visitantes: int = 6   # puestos V1..Vn para visitantes
 
 
 class Domicilio(EntradaTexto):
@@ -961,7 +989,7 @@ def crear_residente(d: Residente, conjunto_id: Optional[int] = None, usuario=Dep
         if tipo not in TIPOS_VEHICULO:
             tipo = "Otro"
         placa = normalizar_placa(v.placa)
-        marca, color, puesto = limpio(v.marca), limpio(v.color), limpio(v.puesto)
+        marca, color, puesto = limpio(v.marca), limpio(v.color), normalizar_puesto(v.puesto)
         if not placa and not marca and not color and not puesto:
             continue
         if not placa and tipo not in ("Bicicleta", "Otro"):
@@ -974,6 +1002,10 @@ def crear_residente(d: Residente, conjunto_id: Optional[int] = None, usuario=Dep
     placas = [v[1] for v in vehiculos if v[1]]
     if len(placas) != len(set(placas)):
         raise HTTPException(status_code=400, detail="Hay una placa repetida en el formulario.")
+    puestos = sorted({v[4] for v in vehiculos if v[4]})
+    for pu in puestos:
+        if pu.startswith("V") and pu[1:].isdigit():
+            raise HTTPException(status_code=400, detail=f"El puesto {pu} es de visitantes. Escriba el número de su parqueadero asignado.")
 
     ahora = ahora_co()
     with conectar_db() as db:
@@ -991,6 +1023,26 @@ def crear_residente(d: Residente, conjunto_id: Optional[int] = None, usuario=Dep
                     status_code=400,
                     detail=f"La placa {placa} ya está registrada en Torre {dueno['torre']}, Apto {dueno['apto']}. "
                            "Si es un error, pida a la administración que corrija el registro.",
+                )
+        plano = leer_ajuste_parqueadero(db, conjunto_id)
+        for pu in puestos:
+            if plano.residentes and not (pu.isdigit() and 1 <= int(pu) <= plano.residentes):
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"El parqueadero {pu} no existe en este conjunto (los puestos van del 1 al {plano.residentes}).",
+                )
+            ocupado = db.execute(
+                """
+                SELECT r.torre, r.apto FROM residente_vehiculos v JOIN residentes r ON r.id = v.residente_id
+                WHERE v.conjunto_id = ? AND v.puesto = ? LIMIT 1
+                """,
+                (conjunto_id, pu),
+            ).fetchone()
+            if ocupado:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"El parqueadero {pu} ya está asignado a Torre {ocupado['torre']}, Apto {ocupado['apto']}. "
+                           "Revise el número o pida a la administración que lo corrija.",
                 )
         cur = db.execute(
             """
@@ -1044,14 +1096,41 @@ def crear_visitante(d: Visitante, usuario=Depends(usuario_actual)):
     if not nombre or not anfitrion:
         raise HTTPException(status_code=400, detail="Indique el nombre del visitante y el residente que autoriza.")
     tipo = limpio(d.tipo) or "Visitante"
-    placa = limpio(d.placa).upper()
+    placa = normalizar_placa(d.placa)
+    puesto = normalizar_puesto(d.puesto)
     conjunto_id = usuario["conjunto_id"]
+    if puesto and not placa:
+        raise HTTPException(status_code=400, detail="Para asignar un parqueadero escriba la placa del vehículo del visitante.")
     with conectar_db() as db:
+        if puesto:
+            plano = leer_ajuste_parqueadero(db, conjunto_id)
+            if not (puesto.startswith("V") and puesto[1:].isdigit() and 1 <= int(puesto[1:]) <= plano.visitantes):
+                raise HTTPException(status_code=400, detail=f"El puesto {puesto} no es un parqueadero de visitantes.")
+            ocupado = db.execute(
+                "SELECT nombre, placa FROM visitantes WHERE conjunto_id = ? AND puesto = ? AND salida = '' LIMIT 1",
+                (conjunto_id, puesto),
+            ).fetchone()
+            if ocupado:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"El puesto {puesto} está ocupado por {ocupado['nombre']} (placa {ocupado['placa']}). Elija otro.",
+                )
+        if placa:
+            adentro = db.execute(
+                "SELECT puesto FROM visitantes WHERE conjunto_id = ? AND placa = ? AND puesto <> '' AND salida = '' LIMIT 1",
+                (conjunto_id, placa),
+            ).fetchone()
+            if adentro:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"El vehículo {placa} ya está adentro, en el puesto {adentro['puesto']}. Registre su salida primero.",
+                )
         db.execute(
-            "INSERT INTO visitantes(nombre, anfitrion, tipo, placa, foto_rostro, hora, conjunto_id) VALUES(?, ?, ?, ?, ?, ?, ?)",
-            (nombre, anfitrion, tipo, placa, foto_valida(d.foto_rostro), ahora_co(), conjunto_id),
+            "INSERT INTO visitantes(nombre, anfitrion, tipo, placa, foto_rostro, puesto, salida, hora, conjunto_id) "
+            "VALUES(?, ?, ?, ?, ?, ?, '', ?, ?)",
+            (nombre, anfitrion, tipo, placa, foto_valida(d.foto_rostro), puesto, ahora_co(), conjunto_id),
         )
-        evento = f"Ingreso autorizado a {anfitrion}" + (f" - Placa: {placa}" if placa else "")
+        evento = f"Ingreso autorizado a {anfitrion}" + (f" - Placa: {placa}" if placa else "") + (f" - Parqueadero {puesto}" if puesto else "")
         registrar_movimiento(db, nombre, "Visitante", evento, conjunto_id)
     return {"status": "ok"}
 
@@ -1081,7 +1160,7 @@ def crear_domicilio(d: Domicilio, usuario=Depends(usuario_actual)):
 def listar_visitantes(usuario=Depends(usuario_actual)):
     with conectar_db() as db:
         filas = db.execute(
-            "SELECT id, nombre, anfitrion, tipo, placa, foto_rostro, hora FROM visitantes WHERE conjunto_id = ? ORDER BY id DESC LIMIT 30",
+            "SELECT id, nombre, anfitrion, tipo, placa, foto_rostro, puesto, salida, hora FROM visitantes WHERE conjunto_id = ? ORDER BY id DESC LIMIT 30",
             (usuario["conjunto_id"],),
         ).fetchall()
         return [dict(f) for f in filas]
@@ -1183,3 +1262,105 @@ def listar_detecciones(usuario=Depends(usuario_actual)):
             (usuario["conjunto_id"],),
         ).fetchall()
         return [dict(f) for f in filas]
+
+
+# ---------------------------------------------------------------------------
+# Parqueadero: puestos de residentes y de visitantes
+# ---------------------------------------------------------------------------
+def leer_ajuste_parqueadero(db, conjunto_id: int) -> AjusteParqueadero:
+    fila = db.execute(
+        "SELECT valor FROM ajustes WHERE conjunto_id = ? AND clave = 'parqueadero'", (conjunto_id,)
+    ).fetchone()
+    if fila:
+        try:
+            return AjusteParqueadero.model_validate_json(fila["valor"])
+        except Exception:
+            pass
+    return AjusteParqueadero()
+
+
+def _clave_puesto(p: str):
+    return (0, int(p), "") if p.isdigit() else (1, 0, p)
+
+
+@app.get("/api/parqueadero")
+def ver_parqueadero(usuario=Depends(usuario_actual)):
+    cid = usuario["conjunto_id"]
+    with conectar_db() as db:
+        plano = leer_ajuste_parqueadero(db, cid)
+        asignados = db.execute(
+            """
+            SELECT v.puesto, v.tipo, v.placa, v.marca, v.color, r.torre, r.apto, r.nombre AS titular
+            FROM residente_vehiculos v JOIN residentes r ON r.id = v.residente_id
+            WHERE v.conjunto_id = ? AND v.puesto <> ''
+            ORDER BY v.id
+            """,
+            (cid,),
+        ).fetchall()
+        visitantes = db.execute(
+            "SELECT id, nombre, anfitrion, placa, puesto, hora FROM visitantes "
+            "WHERE conjunto_id = ? AND puesto <> '' AND salida = '' ORDER BY id",
+            (cid,),
+        ).fetchall()
+
+    por_puesto: dict[str, dict] = {}
+    for a in asignados:
+        p = por_puesto.setdefault(a["puesto"], {"puesto": a["puesto"], "torre": a["torre"], "apto": a["apto"],
+                                                "titular": a["titular"], "vehiculos": []})
+        p["vehiculos"].append({"tipo": a["tipo"], "placa": a["placa"], "marca": a["marca"], "color": a["color"]})
+
+    nombres = {str(n) for n in range(1, plano.residentes + 1)} | set(por_puesto)
+    residentes = []
+    for p in sorted(nombres, key=_clave_puesto):
+        dato = por_puesto.get(p, {"puesto": p, "vehiculos": []})
+        dato["asignado"] = p in por_puesto
+        dato["fuera_de_plano"] = bool(plano.residentes) and not (p.isdigit() and 1 <= int(p) <= plano.residentes)
+        residentes.append(dato)
+
+    ocupados = {v["puesto"]: dict(v) for v in visitantes}
+    lista_visitantes = []
+    for n in range(1, plano.visitantes + 1):
+        p = f"V{n}"
+        lista_visitantes.append({"puesto": p, "ocupado": p in ocupados, "visitante": ocupados.get(p)})
+    return {"ajuste": plano.model_dump(), "residentes": residentes, "visitantes": lista_visitantes}
+
+
+@app.put("/api/parqueadero")
+def guardar_parqueadero(d: AjusteParqueadero, admin=Depends(solo_admin)):
+    if not (0 <= d.residentes <= 500) or not (0 <= d.visitantes <= 100):
+        raise HTTPException(status_code=400, detail="Residentes: de 0 a 500 puestos. Visitantes: de 0 a 100 puestos.")
+    cid = admin["conjunto_id"]
+    with conectar_db() as db:
+        ocupado_fuera = db.execute(
+            "SELECT puesto FROM visitantes WHERE conjunto_id = ? AND puesto <> '' AND salida = '' "
+            "AND CAST(SUBSTR(puesto, 2) AS INTEGER) > ? LIMIT 1",
+            (cid, d.visitantes),
+        ).fetchone()
+        if ocupado_fuera:
+            raise HTTPException(status_code=400, detail=f"El puesto {ocupado_fuera['puesto']} tiene un visitante adentro. Registre su salida antes de reducir los puestos.")
+        db.execute(
+            "INSERT INTO ajustes(conjunto_id, clave, valor) VALUES(?, 'parqueadero', ?) "
+            "ON CONFLICT(conjunto_id, clave) DO UPDATE SET valor = excluded.valor",
+            (cid, d.model_dump_json()),
+        )
+        registrar_movimiento(db, admin["nombre_completo"], "Sistema",
+                             f"Parqueadero: {d.residentes} puestos de residentes y {d.visitantes} de visitantes", cid)
+    return d.model_dump()
+
+
+@app.post("/api/visitantes/{visitante_id}/salida")
+def salida_visitante(visitante_id: int, usuario=Depends(usuario_actual)):
+    cid = usuario["conjunto_id"]
+    with conectar_db() as db:
+        v = db.execute(
+            "SELECT nombre, placa, puesto, salida FROM visitantes WHERE id = ? AND conjunto_id = ?", (visitante_id, cid)
+        ).fetchone()
+        if not v:
+            raise HTTPException(status_code=404, detail="Visitante no encontrado.")
+        if v["salida"]:
+            raise HTTPException(status_code=400, detail="La salida de este visitante ya estaba registrada.")
+        hora = ahora_co()
+        db.execute("UPDATE visitantes SET salida = ? WHERE id = ?", (hora, visitante_id))
+        detalle = "Salida registrada" + (f" - Parqueadero {v['puesto']} libre" if v["puesto"] else "")
+        registrar_movimiento(db, v["nombre"], "Visitante", detalle, cid)
+    return {"status": "ok", "salida": hora}
