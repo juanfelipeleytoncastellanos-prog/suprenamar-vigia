@@ -78,15 +78,26 @@
         }
     }
 
-    function elegirArchivo(tarjeta, avisar) {
+    // Celular o tableta: «Tomar foto» abre la cámara propia del teléfono (la forma más confiable).
+    // PC o portátil: se usa la cámara web dentro de la página, con selector si hay varias.
+    function esCelular() {
+        const ua = navigator.userAgent || '';
+        return /Android|iPhone|iPad|iPod|Mobile|Tablet/i.test(ua) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(ua));
+    }
+
+    // camara = true: abre directo la cámara del celular. false: elegir una foto guardada (galería o archivos del PC).
+    function elegirArchivo(tarjeta, avisar, camara) {
         const input = document.createElement('input');
         input.type = 'file';
         input.accept = 'image/*';
-        input.setAttribute('capture', 'user');
+        if (camara) input.setAttribute('capture', 'user');
+        input.style.display = 'none';
+        document.body.appendChild(input);
         input.onchange = () => {
             const archivo = input.files && input.files[0];
+            input.remove();
             if (!archivo) return;
-            if (!archivo.type.startsWith('image/')) { avisar('El archivo elegido no es una imagen.', 'aviso'); return; }
+            if (archivo.type && !archivo.type.startsWith('image/')) { avisar('El archivo elegido no es una imagen.', 'aviso'); return; }
             const url = URL.createObjectURL(archivo);
             const img = new Image();
             img.onload = () => { ponerFoto(tarjeta, reducir(img, img.naturalWidth, img.naturalHeight, false)); URL.revokeObjectURL(url); };
@@ -96,13 +107,29 @@
         input.click();
     }
 
+    const CLAVE_CAMARA = 'vigia_camara_elegida';
+    const CAUSAS = {
+        NotFoundError: 'No se encontró ninguna cámara en este equipo. En un portátil, revise que la cámara no esté tapada ni apagada (algunos tienen una tecla o tapa de privacidad). En un PC de escritorio, conecte una cámara web. También puede usar «Subir foto».',
+        DevicesNotFoundError: 'No se encontró ninguna cámara en este equipo. Puede usar «Subir foto».',
+        NotReadableError: 'La cámara está ocupada por otro programa (WhatsApp, Zoom, Teams, la app Cámara...). Ciérrelo y vuelva a intentar.',
+        TrackStartError: 'La cámara está ocupada por otro programa. Ciérrelo y vuelva a intentar.',
+        NotAllowedError: 'El permiso de cámara está bloqueado. En el navegador, toque el candado junto a la dirección y permita la cámara; en Windows revise Configuración → Privacidad y seguridad → Cámara.',
+        PermissionDeniedError: 'El permiso de cámara está bloqueado. Permita la cámara en el navegador o en Windows.',
+        SecurityError: 'Este equipo no permite usar la cámara en esta página. Use «Subir foto».'
+    };
+
     function abrirCamara(tarjeta, quien, avisar) {
+        if (esCelular()) return elegirArchivo(tarjeta, avisar, true);
+
         const fondo = crear(`<div class="rh-cam-fondo" role="dialog" aria-modal="true">
             <div class="rh-cam">
               <h4>Foto de ${quien.replace(/[<>&"]/g, '')}</h4>
               <p>Ubique el rostro dentro del óvalo, con buena luz y sin gafas oscuras ni gorra.</p>
               <div class="rh-video"><span data-estado>Activando cámara...</span><video autoplay playsinline muted></video><div class="rh-ovalo"></div></div>
+              <div class="rh-campo" data-zona-lista style="display:none;margin-top:12px"><label>Cámara</label><select data-lista></select></div>
               <div class="rh-acciones">
+                <button type="button" class="rh-btn" data-subir>${icono('img')}Subir foto</button>
+                <span style="flex:1"></span>
                 <button type="button" class="rh-btn" data-cancelar>Cancelar</button>
                 <button type="button" class="rh-btn principal" data-capturar disabled>${icono('cam')}Capturar</button>
               </div>
@@ -111,15 +138,18 @@
         const video = fondo.querySelector('video');
         const estado = fondo.querySelector('[data-estado]');
         const capturar = fondo.querySelector('[data-capturar]');
+        const lista = fondo.querySelector('[data-lista]');
         let stream = null;
+        const detener = () => { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; };
         const cerrar = () => {
-            if (stream) stream.getTracks().forEach(t => t.stop());
+            detener();
             document.removeEventListener('keydown', alEscape);
             fondo.remove();
         };
         const alEscape = e => { if (e.key === 'Escape') cerrar(); };
         document.addEventListener('keydown', alEscape);
         fondo.querySelector('[data-cancelar]').onclick = cerrar;
+        fondo.querySelector('[data-subir]').onclick = () => { cerrar(); elegirArchivo(tarjeta, avisar, false); };
         fondo.addEventListener('click', e => { if (e.target === fondo) cerrar(); });
         capturar.onclick = () => {
             if (!video.videoWidth) return;
@@ -131,30 +161,51 @@
             estado.textContent = 'Este equipo no permite usar la cámara aquí. Use «Subir foto».';
             return;
         }
-        navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' } })
-            .then(s => {
+
+        // Muestra la lista de cámaras si el equipo tiene más de una (portátil + cámara externa, etc.).
+        async function llenarLista(actual) {
+            try {
+                const camaras = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+                if (camaras.length < 2) return;
+                lista.innerHTML = camaras.map((c, i) => `<option value="${c.deviceId}">${(c.label || `Cámara ${i + 1}`).replace(/[<>&"]/g, '')}</option>`).join('');
+                if (actual) lista.value = actual;
+                fondo.querySelector('[data-zona-lista]').style.display = 'flex';
+            } catch (e) { /* sin lista: se usa la cámara principal */ }
+        }
+
+        async function iniciar(idCamara) {
+            detener();
+            capturar.disabled = true;
+            estado.textContent = 'Activando cámara...';
+            const tamano = { width: { ideal: 640 }, height: { ideal: 480 } };
+            try {
+                const s = await navigator.mediaDevices.getUserMedia({
+                    video: idCamara ? { deviceId: { exact: idCamara }, ...tamano } : { facingMode: 'user', ...tamano }
+                });
                 if (!fondo.isConnected) { s.getTracks().forEach(t => t.stop()); return; }
                 stream = s;
                 video.srcObject = s;
                 estado.textContent = '';
                 capturar.disabled = false;
-            })
-            .catch(err => {
-                // Mensaje claro según la causa, para que el usuario sepa qué revisar.
-                const causas = {
-                    NotFoundError: 'No se encontró ninguna cámara. Conecte la cámara USB (o revise que esté bien conectada) y vuelva a intentar.',
-                    DevicesNotFoundError: 'No se encontró ninguna cámara. Conecte la cámara USB y vuelva a intentar.',
-                    NotReadableError: 'La cámara está ocupada por otro programa (WhatsApp, Zoom, Teams, la app Cámara...). Ciérrelo y vuelva a intentar.',
-                    TrackStartError: 'La cámara está ocupada por otro programa. Ciérrelo y vuelva a intentar.',
-                    NotAllowedError: 'El permiso de cámara está bloqueado. En el navegador, toque el candado junto a la dirección y permita la cámara. En Windows: Configuración → Privacidad y seguridad → Cámara.',
-                    PermissionDeniedError: 'El permiso de cámara está bloqueado. Permita la cámara en el navegador o en Windows.',
-                    OverconstrainedError: 'La cámara no es compatible con la resolución pedida. Use «Subir foto».',
-                    SecurityError: 'Este equipo no permite usar la cámara en esta página. Use «Subir foto».'
-                };
-                const texto = causas[err && err.name] || 'No se pudo activar la cámara. Revise que esté conectada y con permiso, o use «Subir foto».';
+                const actual = (s.getVideoTracks()[0].getSettings() || {}).deviceId || idCamara;
+                try { if (actual) localStorage.setItem(CLAVE_CAMARA, actual); } catch (e) { /* sin almacenamiento */ }
+                llenarLista(actual);
+            } catch (err) {
+                // Si la cámara guardada ya no está (se desconectó), se intenta con la principal.
+                if (idCamara && err && (err.name === 'NotFoundError' || err.name === 'OverconstrainedError')) {
+                    try { localStorage.removeItem(CLAVE_CAMARA); } catch (e) { /* nada */ }
+                    return iniciar('');
+                }
+                const texto = CAUSAS[err && err.name] || 'No se pudo activar la cámara. Revise que esté conectada y con permiso, o use «Subir foto».';
                 estado.textContent = texto;
                 avisar(texto, 'aviso');
-            });
+            }
+        }
+        lista.onchange = () => iniciar(lista.value);
+
+        let guardada = '';
+        try { guardada = localStorage.getItem(CLAVE_CAMARA) || ''; } catch (e) { /* sin almacenamiento */ }
+        iniciar(guardada);
     }
 
     // ---------------- Formulario ----------------
@@ -242,7 +293,7 @@
                 const nombre = tarjeta.querySelector('[data-campo="nombre"]').value.trim();
                 abrirCamara(tarjeta, nombre || (tarjeta.hasAttribute('data-titular') ? 'el residente titular' : 'la persona'), avisar);
             }
-            if (b.hasAttribute('data-archivo')) elegirArchivo(tarjeta, avisar);
+            if (b.hasAttribute('data-archivo')) elegirArchivo(tarjeta, avisar, false);
         });
 
         // Las placas se escriben en mayúscula y sin espacios.
