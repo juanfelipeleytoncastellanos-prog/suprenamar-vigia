@@ -7,6 +7,7 @@
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#060b14">
 <link rel="icon" href="/static/logo.png">
+<link rel="stylesheet" href="/static/registro_hogar.css?v=1">
 <link rel="apple-touch-icon" href="/static/logo.png">
 <style>
 :root {
@@ -184,13 +185,22 @@ select { appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns=
 .form-actions { margin-top:18px; display:flex; gap:10px; justify-content:flex-end }
 
 /* Biometría */
-.bio { display:grid; gap:14px }
-.bio-frame { position:relative; aspect-ratio:4/3; border-radius:12px; overflow:hidden; background:#03070d; border:1px solid var(--line2) }
-.bio-frame video { width:100%; height:100%; object-fit:cover; display:block; transform:scaleX(-1) }
-.bio-oval { position:absolute; left:50%; top:47%; width:46%; height:68%; transform:translate(-50%,-50%); border:2px dashed rgba(59,167,255,.65); border-radius:50%; box-shadow:0 0 0 999px rgba(3,7,13,.35); pointer-events:none }
-.bio-row { display:flex; gap:12px; align-items:center }
-#previewRostro { width:74px; height:74px; border-radius:12px; border:1px dashed var(--line2); display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:11px; overflow:hidden; flex:none; text-align:center }
-#estadoCaptura { color:var(--muted); font-size:12px }
+.hogares { display:grid; grid-template-columns:repeat(auto-fill,minmax(290px,1fr)); gap:14px }
+.hogar { display:grid; gap:12px; padding:14px; border-radius:14px; background:var(--bg2); border:1px solid var(--line); cursor:pointer; text-align:left; color:inherit; font:inherit; transition:border-color .15s, transform .1s }
+.hogar:hover { border-color:var(--accent) } .hogar:active { transform:translateY(1px) }
+.hogar-top { display:flex; gap:12px; align-items:center; min-width:0 }
+.hogar-top img, .hogar-top .ini { width:52px; height:52px; border-radius:12px; object-fit:cover; flex:none; border:2px solid var(--line2) }
+.hogar-top .ini { display:grid; place-items:center; font-weight:700; color:var(--soft); background:var(--surface3) }
+.hogar-top div { min-width:0 } .hogar-top b { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.hogar-top small { color:var(--muted); font-size:12px }
+.hogar-chips { display:flex; flex-wrap:wrap; gap:6px; align-items:center }
+.hogar .empty, .hogares > .empty { grid-column:1 / -1 }
+.det-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px; margin:10px 0 18px }
+.det-persona { padding:10px; border-radius:12px; background:var(--bg2); border:1px solid var(--line); text-align:center }
+.det-persona img, .det-persona .ini { width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:9px; display:grid; place-items:center; font-size:24px; font-weight:700; color:var(--soft); background:var(--surface3) }
+.det-persona b { display:block; margin-top:8px; font-size:13px } .det-persona small { color:var(--muted); font-size:11.5px }
+.det-titulo { margin:16px 0 0; font-size:12px; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:var(--muted) }
+.enlace-portal { margin-bottom:18px; border-color:rgba(242,193,78,.3) }
 
 /* Toasts y modales */
 #toasts { position:fixed; right:20px; bottom:20px; z-index:9500; display:grid; gap:10px; width:min(380px, calc(100vw - 40px)) }
@@ -205,6 +215,29 @@ select { appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns=
 .modal h3 { margin:0 0 6px; font-size:17px }
 .modal p { margin:0; color:var(--soft); font-size:13.5px; white-space:pre-line }
 .modal input { margin-top:14px }
+
+/* Cámaras reales (Dahua) */
+.camera .cam-img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:0; transition:opacity .25s }
+.camera.ok .cam-img { opacity:1 }
+.camera.ok::before { display:none }
+.camera .cam-msg { position:absolute; inset:0; display:grid; place-items:center; text-align:center; padding:0 18px; color:#6b7f9b; font-size:12px }
+.camera.ok .cam-msg { display:none }
+.camera.err .cam-msg { color:var(--warn) }
+.camera.err .camstatus { display:none }
+.camera .camlabel, .camera .camtime, .camera .camstatus, .camera .cam-corner { z-index:2 }
+.cam-aviso { display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; margin-bottom:16px; padding:14px 16px; border-radius:12px; color:var(--soft); background:rgba(242,193,78,.07); border:1px solid rgba(242,193,78,.3); font-size:13px }
+.modal.ancho { max-width:760px; max-height:calc(100vh - 40px); overflow:auto }
+.modal.visor { max-width:min(1200px, 96vw); padding:16px }
+.visor-img { position:relative; aspect-ratio:16/9; background:#03070d; border-radius:12px; overflow:hidden; border:1px solid var(--line2); display:grid; place-items:center; color:var(--muted) }
+.visor-img img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain }
+.cam-lista { display:grid; gap:8px; margin:14px 0 18px }
+.cam-item { display:flex; align-items:center; gap:12px; padding:11px 13px; border-radius:11px; background:var(--bg2); border:1px solid var(--line) }
+.cam-item div { flex:1; min-width:0 } .cam-item b { display:block } .cam-item small { color:var(--muted) }
+.nota-segura { display:flex; gap:9px; align-items:flex-start; padding:11px 13px; border-radius:10px; font-size:12.5px; color:var(--soft); background:rgba(52,211,153,.07); border:1px solid rgba(52,211,153,.25) }
+.nota-segura svg { color:var(--ok); width:16px; height:16px; margin-top:2px }
+.resultado-prueba { display:none; margin-top:12px; padding:11px 13px; border-radius:10px; font-size:13px }
+.resultado-prueba.ok { display:block; color:#a7f3d0; background:rgba(52,211,153,.1); border:1px solid rgba(52,211,153,.35) }
+.resultado-prueba.err { display:block; color:#fecaca; background:rgba(248,113,113,.1); border:1px solid rgba(248,113,113,.35) }
 .modal .acciones { display:flex; justify-content:flex-end; gap:10px; margin-top:20px }
 .btn.danger { background:linear-gradient(180deg, #f87171, #dc4b4b); border-color:#f88; color:#fff }
 
@@ -294,7 +327,8 @@ select { appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns=
   <nav>
     <button class="active" data-page="inicio"><svg class="i"><use href="#i-grid"/></svg><span class="nav-label">Panel principal</span></button>
     <button data-page="camaras" id="navCamarasBtn"><svg class="i"><use href="#i-cam"/></svg><span class="nav-label">Cámaras en vivo</span></button>
-    <button data-page="residentes"><svg class="i"><use href="#i-users"/></svg><span class="nav-label">Residentes y biometría</span></button>
+    <button data-page="residentes"><svg class="i"><use href="#i-users"/></svg><span class="nav-label">Residentes</span></button>
+    <button data-page="vehiculos"><svg class="i"><use href="#i-car"/></svg><span class="nav-label">Vehículos</span></button>
     <button data-page="visitantes"><svg class="i"><use href="#i-door"/></svg><span class="nav-label">Acceso de visitantes</span></button>
     <button data-page="domicilios"><svg class="i"><use href="#i-box"/></svg><span class="nav-label">Domiciliarios</span></button>
     <button data-page="conjuntos" id="navConjuntosBtn" style="display:none"><svg class="i"><use href="#i-building"/></svg><span class="nav-label">Gestión de conjuntos</span></button>
@@ -344,7 +378,7 @@ select { appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns=
       </div>
     </div>
     <div class="panel" id="panelCamarasWeb">
-      <div class="panelhead"><div class="ttl"><svg class="i"><use href="#i-cam"/></svg><div><h2>Cámaras principales</h2><small>Toque una cámara para hablar por altavoz</small></div></div><button class="btn" onclick="go('camaras')">Ver todas</button></div>
+      <div class="panelhead"><div class="ttl"><svg class="i"><use href="#i-cam"/></svg><div><h2>Cámaras principales</h2><small>Toque una cámara para ampliarla</small></div></div><button class="btn" onclick="go('camaras')">Ver todas</button></div>
       <div class="body"><div class="cameras" id="cams"></div></div>
     </div>
   </div>
@@ -358,51 +392,59 @@ select { appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns=
 
 <!-- CÁMARAS -->
 <section class="view" id="camaras">
-  <div class="heading"><div><h1>Circuito cerrado (CCTV)</h1><div class="sub">Transmisión en vivo con audio bidireccional. Toque una cámara para activar el micrófono.</div></div><span class="live">6 CÁMARAS EN VIVO</span></div>
+  <div class="heading">
+    <div><h1>Circuito cerrado (CCTV)</h1><div class="sub">Cámaras Dahua de esta portería, en vivo por la red local. Toque una cámara para ampliarla.</div></div>
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+      <span class="live" id="camLive">EN VIVO</span>
+      <button class="btn primary" type="button" id="btnConfigCam"><svg class="i"><use href="#i-plus"/></svg>Configurar cámaras</button>
+    </div>
+  </div>
+  <div class="cam-aviso" id="camAviso" style="display:none"></div>
   <div class="panel"><div class="body"><div class="cameras" id="camsAll"></div></div></div>
 </section>
 
 <!-- RESIDENTES -->
 <section class="view" id="residentes">
-  <div class="heading"><div><h1>Residentes, vehículos y parqueaderos</h1><div class="sub">Registro con captura facial, placa del vehículo y puesto asignado.</div></div></div>
-  <form id="fRes">
-  <div class="split" style="margin-bottom:18px">
-    <div class="panel">
-      <div class="panelhead"><div class="ttl"><svg class="i"><use href="#i-users"/></svg><h2>Nuevo registro de residente</h2></div></div>
-      <div class="body">
-        <div class="formgrid">
-          <div class="field full"><label>Nombre completo</label><input name="nombre" placeholder="Ej: María Fernanda Gómez" required></div>
-          <div class="field"><label>Documento de identidad <span class="opt">(opcional)</span></label><input name="documento" placeholder="Número de cédula"></div>
-          <div class="field"><label>Placa del vehículo <span class="opt">(opcional)</span></label><input name="placa" placeholder="Ej: ABC-123"></div>
-          <div class="field"><label>Torre</label><input name="torre" placeholder="Ej: 2" required></div>
-          <div class="field"><label>Apartamento</label><input name="apto" placeholder="Ej: 301" required></div>
-          <div class="field full"><label>Puesto de parqueadero <span class="opt">(opcional)</span></label><input name="puesto" placeholder="Ej: P-45"></div>
-        </div>
-        <input type="hidden" name="foto_rostro" id="fotoRostroInput">
-        <div class="form-actions"><button class="btn primary lg"><svg class="i"><use href="#i-check"/></svg>Guardar residente</button></div>
-      </div>
-    </div>
-    <div class="panel">
-      <div class="panelhead"><div class="ttl"><svg class="i"><use href="#i-face"/></svg><div><h2>Captura biométrica</h2><small>Opcional</small></div></div></div>
-      <div class="body bio">
-        <div class="bio-frame"><video id="camaraResidente" autoplay playsinline muted></video><div class="bio-oval"></div></div>
-        <canvas id="canvasResidente" style="display:none;"></canvas>
-        <div class="bio-row">
-          <div style="flex:1; display:grid; gap:8px">
-            <button type="button" class="btn" onclick="capturarRostro()"><svg class="i"><use href="#i-cam"/></svg>Tomar fotografía</button>
-            <small id="estadoCaptura">Activando cámara...</small>
-          </div>
-          <div id="previewRostro">Sin foto</div>
-        </div>
-      </div>
+  <div class="heading">
+    <div><h1>Residentes por apartamento</h1><div class="sub">Cada apartamento con su titular, las personas que viven ahí (con foto) y sus vehículos.</div></div>
+    <button class="btn primary" type="button" id="btnNuevoRegistro"><svg class="i"><use href="#i-plus"/></svg>Nuevo registro</button>
+  </div>
+
+  <div class="panel enlace-portal" id="panelEnlacePortal">
+    <div class="body" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+      <svg class="i" style="width:22px;height:22px;color:var(--gold)"><use href="#i-door"/></svg>
+      <div style="flex:1;min-width:240px"><b>Enlace para que los residentes se registren solos</b><small style="display:block;color:var(--muted)">Compártalo por WhatsApp con los residentes de este conjunto. Lo que registren aparece aquí.</small></div>
+      <code class="mono" id="enlacePortal" style="padding:8px 10px;border-radius:8px;background:var(--bg2);border:1px solid var(--line2);font-size:12px;word-break:break-all"></code>
+      <button class="btn" type="button" id="btnCopiarEnlace">Copiar enlace</button>
     </div>
   </div>
-  </form>
+
+  <div class="panel" id="panelNuevoRegistro" style="display:none;margin-bottom:18px">
+    <div class="panelhead"><div class="ttl"><svg class="i"><use href="#i-users"/></svg><h2>Nuevo registro de apartamento</h2></div>
+      <button class="btn" type="button" id="btnCancelarRegistro">Cancelar</button></div>
+    <div class="body">
+      <form id="fRes">
+        <div id="registroHogarPanel"></div>
+        <div class="form-actions"><button class="btn primary lg"><svg class="i"><use href="#i-check"/></svg>Guardar registro</button></div>
+      </form>
+    </div>
+  </div>
 
   <div class="panel">
-    <div class="panelhead"><div class="ttl"><svg class="i"><use href="#i-car"/></svg><h2>Residentes y vehículos registrados</h2></div></div>
-    <div class="table-wrap"><table><thead><tr><th>Residente</th><th>Torre / apto</th><th>Placa</th><th>Parqueadero</th></tr></thead>
-    <tbody id="tablaResidentes"><tr><td colspan="4" class="empty">Cargando residentes...</td></tr></tbody></table></div>
+    <div class="panelhead"><div class="ttl"><svg class="i"><use href="#i-building"/></svg><div><h2>Apartamentos registrados</h2><small id="resumenResidentes">—</small></div></div>
+      <input id="buscarResidente" type="search" placeholder="Buscar por nombre, torre o apto..." style="max-width:280px"></div>
+    <div class="body"><div class="hogares" id="listaHogares"><div class="empty">Cargando residentes...</div></div></div>
+  </div>
+</section>
+
+<!-- VEHÍCULOS -->
+<section class="view" id="vehiculos">
+  <div class="heading"><div><h1>Vehículos de residentes</h1><div class="sub">Busque una placa para saber a qué apartamento pertenece.</div></div></div>
+  <div class="panel">
+    <div class="panelhead"><div class="ttl"><svg class="i"><use href="#i-car"/></svg><div><h2>Vehículos registrados</h2><small id="resumenVehiculos">—</small></div></div>
+      <input id="buscarPlaca" type="search" class="rh-placa" placeholder="Buscar placa... Ej: ABC123" style="max-width:260px"></div>
+    <div class="table-wrap"><table><thead><tr><th>Placa</th><th>Tipo</th><th>Marca / color</th><th>Parqueadero</th><th>Apartamento</th><th>Propietario</th></tr></thead>
+    <tbody id="tablaVehiculos"><tr><td colspan="6" class="empty">Cargando vehículos...</td></tr></tbody></table></div>
   </div>
 </section>
 
@@ -492,12 +534,15 @@ select { appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns=
 
 <div id="toasts"></div>
 
+<script src="/static/registro_hogar.js?v=1"></script>
 <script>
 // ===================== ESTADO DE LA SESIÓN =====================
 let tokenSesion = '';
 let conjuntoActualId = null;
 let rolUsuarioActual = '';
 let usernameActual = '';
+const CLAVE_SESION = 'vigia_sesion';
+const CLAVE_USUARIO = 'vigia_usuario';
 
 // ===================== UTILIDADES =====================
 function esc(valor) {
@@ -607,10 +652,11 @@ async function api(url, options = {}) {
 
 function mostrarLogin(mensaje) {
     tokenSesion = '';
+    try { localStorage.removeItem(CLAVE_SESION); } catch (e) { /* sin almacenamiento */ }
     conjuntoActualId = null;
     rolUsuarioActual = '';
     usernameActual = '';
-    detenerCamaraResidente();
+    mostrarNuevoRegistro(false);
     document.getElementById('navConjuntosBtn').style.display = 'none';
     document.getElementById('loginScreen').style.display = 'flex';
     document.getElementById('lPass').value = '';
@@ -693,25 +739,11 @@ document.getElementById('fLogin').onsubmit = async (e) => {
         });
 
         tokenSesion = data.token;
-        conjuntoActualId = data.conjunto_id;
-        rolUsuarioActual = data.rol;
-        usernameActual = data.username || username;
-
-        document.getElementById('loginScreen').style.display = 'none';
-        document.getElementById('lPass').value = '';
-        document.getElementById('guardName').textContent = data.nombre || usernameActual;
-        document.getElementById('rolLabel').textContent = rolUsuarioActual === 'admin' ? 'Administrador' : 'Guarda';
-        document.getElementById('avatar').textContent = iniciales(data.nombre || usernameActual);
-        document.getElementById('conjuntoLabel').textContent = data.conjunto_nombre || '';
-        document.getElementById('cUser').value = usernameActual;
-
-        // Control de roles: solo "admin" ve la gestión de conjuntos.
-        document.getElementById('navConjuntosBtn').style.display = rolUsuarioActual === 'admin' ? 'flex' : 'none';
-
-        go('inicio');
-        inicializarCamaras();
-        recargar();
-        if (rolUsuarioActual === 'admin') cargarTablaConjuntosAdmin();
+        try {
+            localStorage.setItem(CLAVE_SESION, data.token);
+            localStorage.setItem(CLAVE_USUARIO, data.username || username);
+        } catch (e) { /* sin almacenamiento: la sesión dura mientras la app esté abierta */ }
+        aplicarSesion(data);
         notificar(`Bienvenido(a), ${data.nombre || usernameActual}. Turno iniciado.`, 'info');
     } catch (err) {
         notificar(err.message, 'error');
@@ -720,6 +752,50 @@ document.getElementById('fLogin').onsubmit = async (e) => {
     }
 };
 
+// Muestra el sistema con los datos del usuario (al iniciar turno o al reabrir la app).
+function aplicarSesion(data) {
+    conjuntoActualId = data.conjunto_id;
+    rolUsuarioActual = data.rol;
+    usernameActual = data.username || '';
+
+    document.getElementById('loginScreen').style.display = 'none';
+    document.getElementById('lPass').value = '';
+    document.getElementById('guardName').textContent = data.nombre || usernameActual;
+    document.getElementById('rolLabel').textContent = rolUsuarioActual === 'admin' ? 'Administrador' : 'Guarda';
+    document.getElementById('avatar').textContent = iniciales(data.nombre || usernameActual);
+    document.getElementById('conjuntoLabel').textContent = data.conjunto_nombre || '';
+    document.getElementById('cUser').value = usernameActual;
+    document.getElementById('enlacePortal').textContent = enlacePortal();
+
+    // Control de roles: solo "admin" ve la gestión de conjuntos.
+    document.getElementById('navConjuntosBtn').style.display = rolUsuarioActual === 'admin' ? 'flex' : 'none';
+
+    go('inicio');
+    inicializarCamaras();
+    recargar();
+    if (rolUsuarioActual === 'admin') cargarTablaConjuntosAdmin();
+}
+
+// El turno queda abierto aunque se cierre la app o se apague el PC:
+// solo termina con el botón «Cerrar turno».
+async function restaurarSesion() {
+    let guardado = '';
+    try {
+        guardado = localStorage.getItem(CLAVE_SESION) || '';
+        document.getElementById('lUser').value = localStorage.getItem(CLAVE_USUARIO) || '';
+    } catch (e) { /* sin almacenamiento */ }
+    if (!guardado) return;
+    tokenSesion = guardado;
+    try {
+        aplicarSesion(await api('/api/sesion'));
+    } catch (err) {
+        if (err.status === 401) return mostrarLogin('El turno guardado ya no es válido. Inicie sesión de nuevo.');
+        tokenSesion = '';
+        notificar('Sin conexión con el servidor. Reintentando...', 'aviso');
+        setTimeout(restaurarSesion, 5000);
+    }
+}
+
 document.getElementById('btnSalir').onclick = async () => {
     const ok = await confirmar({ titulo: 'Cerrar turno', mensaje: '¿Desea cerrar el turno y salir del sistema?', boton: 'Cerrar turno' });
     if (!ok) return;
@@ -727,31 +803,322 @@ document.getElementById('btnSalir').onclick = async () => {
     mostrarLogin('Turno cerrado correctamente.');
 };
 
-// ===================== CÁMARAS CCTV =====================
-function inicializarCamaras() {
-    const camNames = ["Torre A - Lobby", "Torre B - Ascensores", "Entrada Peatonal", "Parqueadero Sótano 1", "Perímetro Norte", "Torre C - Pasillo 3"];
-    const camera = (n, i) => `
-      <div class="camera" data-camara="${esc(n)}" title="Hablar por altavoz en ${esc(n)}">
+// ===================== CÁMARAS CCTV (Dahua, red local) =====================
+// Dentro de la app de escritorio, las cámaras reales se configuran y se ven
+// por la red local de este PC. Las IP y contraseñas quedan cifradas en el PC
+// y nunca se envían al servidor de Vigía.
+const enApp = !!(window.chrome && window.chrome.webview);
+let listaCamaras = [];
+const peticionesApp = {};
+
+if (enApp) {
+    window.chrome.webview.addEventListener('message', ev => {
+        const d = ev.data;
+        if (!d || d.tipo !== 'camaras') return;
+        const p = peticionesApp[d.peticion];
+        if (!p) return;
+        clearTimeout(p.t);
+        delete peticionesApp[d.peticion];
+        if (d.ok) p.res(d); else p.rej(new Error(d.mensaje || 'No se pudo completar la acción.'));
+    });
+}
+
+function pedirApp(accion, extra = {}, espera = 15000) {
+    return new Promise((res, rej) => {
+        if (!enApp) return rej(new Error('Las cámaras reales solo funcionan dentro de la aplicación Vigía IA.'));
+        const peticion = Math.random().toString(36).slice(2);
+        const t = setTimeout(() => { delete peticionesApp[peticion]; rej(new Error('La aplicación no respondió. Intente de nuevo.')); }, espera);
+        peticionesApp[peticion] = { res, rej, t };
+        window.chrome.webview.postMessage({ accion, peticion, ...extra });
+    });
+}
+
+function canalesCamaras() {
+    const r = [];
+    listaCamaras.forEach(c => {
+        for (let n = 1; n <= c.canales; n++) {
+            r.push({ id: c.id, canal: n, nombre: c.canales > 1 ? `${c.nombre} · Canal ${n}` : c.nombre });
+        }
+    });
+    return r;
+}
+
+function urlImagenCamara(id, canal) {
+    return `https://camaras.vigia.local/imagen/${encodeURIComponent(id)}/${canal}?t=${Date.now()}`;
+}
+
+function tileCamaraReal(c) {
+    return `
+      <div class="camera real" data-cam-id="${esc(c.id)}" data-canal="${c.canal}" data-nombre="${esc(c.nombre)}" title="Ampliar ${esc(c.nombre)}">
+        <img class="cam-img" alt="">
+        <div class="cam-msg">Conectando con la cámara…</div>
+        <span class="cam-corner a"></span><span class="cam-corner b"></span><span class="cam-corner c"></span><span class="cam-corner d"></span>
+        <span class="camtime"></span>
+        <span class="camstatus live">EN VIVO</span>
+        <span class="camlabel">${esc(c.nombre)}</span>
+      </div>`;
+}
+
+function tileCamaraMuestra(n, i) {
+    return `
+      <div class="camera muestra" title="Cámara de muestra">
         <div class="cam-center"><svg class="i"><use href="#i-cam"/></svg></div>
         <span class="cam-corner a"></span><span class="cam-corner b"></span><span class="cam-corner c"></span><span class="cam-corner d"></span>
         <span class="camtime"></span>
         <span class="camstatus live">REC</span>
         <span class="camlabel">${esc(n)}</span>
-        <span class="camhd">CAM-0${i + 1} · H.265</span>
+        <span class="camhd">CAM-0${i + 1} · MUESTRA</span>
       </div>`;
+}
+
+function renderCamaras() {
     const camsElem = document.getElementById('cams');
     const camsAllElem = document.getElementById('camsAll');
-    if (camsElem) camsElem.innerHTML = camNames.slice(0, 4).map(camera).join("");
-    if (camsAllElem) camsAllElem.innerHTML = camNames.map(camera).join("");
+    const aviso = document.getElementById('camAviso');
+    const canales = canalesCamaras();
+
+    if (canales.length) {
+        camsElem.innerHTML = canales.slice(0, 4).map(tileCamaraReal).join('');
+        camsAllElem.innerHTML = canales.map(tileCamaraReal).join('');
+        document.getElementById('camLive').textContent = `${canales.length} ${canales.length === 1 ? 'CÁMARA' : 'CÁMARAS'} EN VIVO`;
+        aviso.style.display = 'none';
+        refrescarCamarasVisibles();
+    } else {
+        const muestra = ["Torre A - Lobby", "Torre B - Ascensores", "Entrada Peatonal", "Parqueadero Sótano 1", "Perímetro Norte", "Torre C - Pasillo 3"];
+        camsElem.innerHTML = muestra.slice(0, 4).map(tileCamaraMuestra).join('');
+        camsAllElem.innerHTML = muestra.map(tileCamaraMuestra).join('');
+        document.getElementById('camLive').textContent = 'CÁMARAS DE MUESTRA';
+        aviso.innerHTML = enApp
+            ? '<span>Aún no hay cámaras conectadas en este equipo. Estas son cámaras de muestra.</span><button class="btn primary" type="button" data-config-cam>Conectar cámaras Dahua</button>'
+            : '<span>Estas son cámaras de muestra. Las cámaras reales se ven desde la aplicación Vigía IA instalada en el PC de la portería.</span>';
+        aviso.style.display = 'flex';
+    }
     actualizarReloj();
 }
 
-document.addEventListener('click', e => {
-    const cam = e.target.closest('[data-camara]');
-    if (cam) ampliar(cam.dataset.camara);
-});
+async function inicializarCamaras() {
+    renderCamaras();
+    if (!enApp) return;
+    try {
+        const d = await pedirApp('listar');
+        listaCamaras = d.camaras || [];
+    } catch (e) {
+        listaCamaras = [];
+    }
+    renderCamaras();
+}
 
-function ampliar(n) { notificar(`Audio bidireccional activo en [${n}].\nMicrófono del guarda encendido.`, 'info'); }
+// Trae una imagen nueva para una cámara sin parpadeos.
+async function refrescarTile(tile) {
+    if (tile.dataset.cargando === '1') return;
+    tile.dataset.cargando = '1';
+    try {
+        const r = await fetch(urlImagenCamara(tile.dataset.camId, tile.dataset.canal), { cache: 'no-store' });
+        if (!r.ok) throw new Error('sin imagen');
+        const url = URL.createObjectURL(await r.blob());
+        const img = tile.querySelector('.cam-img');
+        const anterior = img.src;
+        img.src = url;
+        if (anterior && anterior.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(anterior), 1000);
+        tile.classList.add('ok');
+        tile.classList.remove('err');
+    } catch (e) {
+        tile.classList.remove('ok');
+        tile.classList.add('err');
+        tile.querySelector('.cam-msg').textContent = 'Sin señal. Revise la conexión de la cámara.';
+    } finally {
+        tile.dataset.cargando = '';
+    }
+}
+
+function refrescarCamarasVisibles() {
+    if (!tokenSesion || !enApp || !listaCamaras.length || document.hidden) return;
+    const vista = document.querySelector('.view.active');
+    if (!vista) return;
+    vista.querySelectorAll('.camera.real').forEach(refrescarTile);
+}
+setInterval(refrescarCamarasVisibles, 1000);
+
+document.addEventListener('click', e => {
+    if (e.target.closest('[data-config-cam]')) { abrirConfigCamaras(); return; }
+    const real = e.target.closest('.camera.real');
+    if (real) { abrirVisorCamara(real.dataset.camId, Number(real.dataset.canal), real.dataset.nombre); return; }
+    if (e.target.closest('.camera.muestra')) {
+        notificar(enApp ? 'Esta es una cámara de muestra. Use «Configurar cámaras» para conectar las cámaras reales.' : 'Esta es una cámara de muestra. Las cámaras reales se ven desde la aplicación Vigía IA.', 'info');
+    }
+});
+document.getElementById('btnConfigCam').onclick = () => abrirConfigCamaras();
+
+// Vista ampliada de una cámara, con más imágenes por segundo.
+function abrirVisorCamara(id, canal, nombre) {
+    const fondo = document.createElement('div');
+    fondo.className = 'modal-bg';
+    fondo.innerHTML = `
+      <div class="modal visor" role="dialog" aria-modal="true">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px">
+          <div style="display:flex;align-items:center;gap:12px"><span class="live">EN VIVO</span><b>${esc(nombre)}</b></div>
+          <button type="button" class="btn" data-cerrar>Cerrar</button>
+        </div>
+        <div class="visor-img"><span data-estado>Conectando…</span><img alt=""></div>
+      </div>`;
+    document.body.appendChild(fondo);
+    let abierto = true;
+    const img = fondo.querySelector('img');
+    const estado = fondo.querySelector('[data-estado]');
+    const cerrar = () => { abierto = false; document.removeEventListener('keydown', alEscape); fondo.remove(); if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src); };
+    const alEscape = e => { if (e.key === 'Escape') cerrar(); };
+    document.addEventListener('keydown', alEscape);
+    fondo.addEventListener('click', e => { if (e.target === fondo || e.target.closest('[data-cerrar]')) cerrar(); });
+    (async function ciclo() {
+        while (abierto) {
+            try {
+                const r = await fetch(urlImagenCamara(id, canal), { cache: 'no-store' });
+                if (!r.ok) throw new Error();
+                const url = URL.createObjectURL(await r.blob());
+                if (!abierto) { URL.revokeObjectURL(url); break; }
+                const anterior = img.src;
+                img.src = url;
+                estado.textContent = '';
+                if (anterior.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(anterior), 1000);
+                await new Promise(r => setTimeout(r, 250));
+            } catch (e) {
+                estado.textContent = 'Sin señal. Reintentando…';
+                await new Promise(r => setTimeout(r, 2000));
+            }
+        }
+    })();
+}
+
+// Ventana para conectar las cámaras Dahua de este PC.
+function abrirConfigCamaras() {
+    if (!enApp) {
+        notificar('Las cámaras reales se configuran desde la aplicación Vigía IA instalada en el PC de la portería.', 'info');
+        return;
+    }
+    const fondo = document.createElement('div');
+    fondo.className = 'modal-bg';
+    fondo.innerHTML = `
+      <div class="modal ancho" role="dialog" aria-modal="true">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+          <div><h3>Cámaras de este equipo</h3><p>Conecte cámaras IP o grabadores (DVR/NVR) Dahua de esta portería.</p></div>
+          <button type="button" class="btn" data-cerrar>Cerrar</button>
+        </div>
+        <div class="cam-lista" data-lista></div>
+        <form data-form>
+          <input type="hidden" name="id">
+          <div class="formgrid">
+            <div class="field"><label>Nombre</label><input name="nombre" placeholder="Ej: Grabador portería" required></div>
+            <div class="field"><label>Dirección IP</label><input name="ip" placeholder="Ej: 192.168.1.108" required></div>
+            <div class="field"><label>Usuario</label><input name="usuario" value="admin" autocomplete="off" required></div>
+            <div class="field"><label>Contraseña</label><input name="clave" type="password" autocomplete="new-password" placeholder="Contraseña de la cámara"></div>
+            <div class="field"><label>Puerto web <span class="opt">(normalmente 80)</span></label><input name="puerto" type="number" min="1" max="65535" value="80" required></div>
+            <div class="field"><label>Canales <span class="opt">(1 = cámara; 4, 8 o 16 = grabador)</span></label><input name="canales" type="number" min="1" max="64" value="1" required></div>
+          </div>
+          <div class="resultado-prueba" data-resultado></div>
+          <div class="acciones" style="justify-content:space-between;flex-wrap:wrap">
+            <button type="button" class="btn" data-nuevo style="display:none">Agregar otra</button>
+            <span style="flex:1"></span>
+            <button type="button" class="btn" data-probar>Probar conexión</button>
+            <button type="submit" class="btn primary" data-guardar>Guardar cámara</button>
+          </div>
+        </form>
+        <div class="nota-segura" style="margin-top:16px"><svg class="i"><use href="#i-shield"/></svg><span>Las direcciones y contraseñas se guardan cifradas <b>solo en este PC</b> y no se envían al servidor de Vigía. Equipos Dahua: la IP de fábrica suele ser <b>192.168.1.108</b> con usuario <b>admin</b>.</span></div>
+      </div>`;
+    document.body.appendChild(fondo);
+
+    const form = fondo.querySelector('[data-form]');
+    const lista = fondo.querySelector('[data-lista]');
+    const resultado = fondo.querySelector('[data-resultado]');
+    const datos = () => {
+        const d = datosFormulario(form);
+        d.puerto = Number(d.puerto) || 80;
+        d.canales = Number(d.canales) || 1;
+        return d;
+    };
+    const mostrarResultado = (ok, texto) => { resultado.className = 'resultado-prueba ' + (ok ? 'ok' : 'err'); resultado.textContent = texto; };
+    const limpiarForm = () => {
+        form.reset();
+        form.elements['id'].value = '';
+        form.clave.placeholder = 'Contraseña de la cámara';
+        resultado.className = 'resultado-prueba';
+        fondo.querySelector('[data-guardar]').textContent = 'Guardar cámara';
+        fondo.querySelector('[data-nuevo]').style.display = 'none';
+    };
+    const pintarLista = () => {
+        lista.innerHTML = listaCamaras.length
+            ? listaCamaras.map(c => `
+                <div class="cam-item">
+                  <svg class="i" style="color:var(--accent)"><use href="#i-cam"/></svg>
+                  <div><b>${esc(c.nombre)}</b><small>${esc(c.ip)}:${c.puerto} · ${c.canales} ${c.canales === 1 ? 'canal' : 'canales'} · usuario ${esc(c.usuario)}</small></div>
+                  <button type="button" class="btn" data-editar="${esc(c.id)}">Editar</button>
+                  <button type="button" class="btn btn-eliminar" data-borrar="${esc(c.id)}">Eliminar</button>
+                </div>`).join('')
+            : '<div class="cam-item"><div><small>Todavía no hay cámaras conectadas en este equipo.</small></div></div>';
+    };
+    pintarLista();
+
+    const cerrar = () => { document.removeEventListener('keydown', alEscape); fondo.remove(); renderCamaras(); };
+    const alEscape = e => { if (e.key === 'Escape') cerrar(); };
+    document.addEventListener('keydown', alEscape);
+
+    fondo.addEventListener('click', async e => {
+        if (e.target === fondo || e.target.closest('[data-cerrar]')) return cerrar();
+        if (e.target.closest('[data-nuevo]')) return limpiarForm();
+        const editar = e.target.closest('[data-editar]');
+        if (editar) {
+            const c = listaCamaras.find(x => x.id === editar.dataset.editar);
+            if (!c) return;
+            form.elements['id'].value = c.id; form.nombre.value = c.nombre; form.ip.value = c.ip; form.usuario.value = c.usuario;
+            form.puerto.value = c.puerto; form.canales.value = c.canales; form.clave.value = '';
+            form.clave.placeholder = 'Dejar vacío para conservar la actual';
+            fondo.querySelector('[data-guardar]').textContent = 'Guardar cambios';
+            fondo.querySelector('[data-nuevo]').style.display = 'inline-flex';
+            resultado.className = 'resultado-prueba';
+            return;
+        }
+        const borrar = e.target.closest('[data-borrar]');
+        if (borrar) {
+            const c = listaCamaras.find(x => x.id === borrar.dataset.borrar);
+            if (!c) return;
+            const ok = await confirmar({ titulo: 'Quitar cámara', mensaje: `¿Quitar "${c.nombre}" de este equipo?`, boton: 'Quitar', peligro: true });
+            if (!ok) return;
+            try {
+                const d = await pedirApp('eliminar', { id: c.id });
+                listaCamaras = d.camaras || [];
+                pintarLista();
+                if (form.elements['id'].value === c.id) limpiarForm();
+                notificar(d.mensaje);
+            } catch (err) { notificar(err.message, 'error'); }
+            return;
+        }
+        const probar = e.target.closest('[data-probar]');
+        if (probar) {
+            probar.disabled = true;
+            mostrarResultado(true, 'Probando conexión con la cámara…');
+            try {
+                const d = await pedirApp('probar', { camara: datos() }, 20000);
+                mostrarResultado(true, d.mensaje);
+            } catch (err) {
+                mostrarResultado(false, err.message);
+            } finally { probar.disabled = false; }
+        }
+    });
+
+    form.onsubmit = async e => {
+        e.preventDefault();
+        const boton = fondo.querySelector('[data-guardar]');
+        boton.disabled = true;
+        try {
+            const d = await pedirApp('guardar', { camara: datos() });
+            listaCamaras = d.camaras || [];
+            pintarLista();
+            limpiarForm();
+            notificar(d.mensaje);
+        } catch (err) {
+            mostrarResultado(false, err.message);
+        } finally { boton.disabled = false; }
+    };
+}
 
 // ===================== SIMULADOR DE ANALÍTICA IA =====================
 function logIA(tag, color, msg) {
@@ -782,55 +1149,6 @@ function simularAnalitica() {
 }
 setInterval(simularAnalitica, 4500);
 
-// ===================== CAPTURA BIOMÉTRICA (WebRTC) =====================
-let localStream = null;
-
-async function iniciarCamaraResidente() {
-    const estado = document.getElementById('estadoCaptura');
-    const video = document.getElementById('camaraResidente');
-    if (!video || localStream) return;
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        estado.textContent = "Este navegador no permite usar la cámara (se requiere HTTPS). Puede guardar sin foto.";
-        return;
-    }
-    try {
-        localStream = await navigator.mediaDevices.getUserMedia({ video: { width: 480, height: 360, facingMode: 'user' } });
-        video.srcObject = localStream;
-        estado.textContent = "Cámara activa. Ubique el rostro dentro del óvalo.";
-    } catch (e) {
-        estado.textContent = "No se pudo acceder a la cámara. Puede guardar el residente sin foto.";
-    }
-}
-
-function detenerCamaraResidente() {
-    if (localStream) {
-        localStream.getTracks().forEach(t => t.stop());
-        localStream = null;
-    }
-    const video = document.getElementById('camaraResidente');
-    if (video) video.srcObject = null;
-}
-
-function capturarRostro() {
-    const video = document.getElementById('camaraResidente');
-    const canvas = document.getElementById('canvasResidente');
-    if (!localStream || !video.videoWidth) {
-        notificar("La cámara no está activa. Permita el acceso a la cámara o guarde el residente sin foto.", 'aviso');
-        return;
-    }
-    canvas.width = 240;
-    canvas.height = 180;
-    const ctx = canvas.getContext('2d');
-    ctx.translate(canvas.width, 0);
-    ctx.scale(-1, 1); // misma orientación que la vista previa (espejo)
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
-
-    document.getElementById('fotoRostroInput').value = dataUrl;
-    document.getElementById('previewRostro').innerHTML = `<img src="${dataUrl}" alt="Rostro capturado" style="width:100%; height:100%; object-fit:cover;">`;
-    document.getElementById('estadoCaptura').textContent = "Fotografía facial capturada con éxito.";
-}
-
 // ===================== NAVEGACIÓN =====================
 function go(id, forzar = false) {
     if (!forzar && id === 'conjuntos' && rolUsuarioActual !== 'admin') {
@@ -845,8 +1163,7 @@ function go(id, forzar = false) {
     const boton = document.querySelector(`nav [data-page="${id}"]`);
     if (boton) document.getElementById('crumb').textContent = boton.textContent.trim();
 
-    if (id === 'residentes') iniciarCamaraResidente();
-    else detenerCamaraResidente();
+    if (id === 'vehiculos') cargarVehiculos();
 
     if (id === 'conjuntos') cargarTablaConjuntosAdmin();
     window.scrollTo(0, 0);
@@ -861,8 +1178,9 @@ async function recargar() {
     try {
         const [res, movs] = await Promise.all([api("/api/residentes"), api("/api/movimientos")]);
 
-        document.getElementById('kpiResidentes').textContent = res.length;
-        document.getElementById('kpiVehiculos').textContent = res.filter(r => r.placa).length;
+        hogaresCache = res;
+        document.getElementById('kpiResidentes').textContent = res.reduce((n, h) => n + 1 + (h.personas || []).length, 0);
+        document.getElementById('kpiVehiculos').textContent = res.reduce((n, h) => n + (h.vehiculos || []).length, 0);
         document.getElementById('kpiVisitantes').textContent = movs.filter(m => m.tipo === 'Visitante').length;
         document.getElementById('kpiDomicilios').textContent = movs.filter(m => m.tipo === 'Domiciliario').length;
 
@@ -878,25 +1196,166 @@ async function recargar() {
             ? '<option value="">Seleccione el residente...</option>' + res.map(r => `<option value="${esc(r.nombre)}">${esc(r.nombre)} — Torre ${esc(r.torre)}, Apto ${esc(r.apto)}</option>`).join("")
             : '<option value="">No hay residentes registrados</option>';
 
-        const tablaRes = document.getElementById("tablaResidentes");
-        if (tablaRes) {
-            tablaRes.innerHTML = res.length ? res.map(r => {
-                const foto = r.foto_rostro && String(r.foto_rostro).startsWith('data:image/')
-                    ? `<img src="${esc(r.foto_rostro)}" alt="">`
-                    : `<span class="ini">${esc(iniciales(r.nombre))}</span>`;
-                return `
-                <tr>
-                    <td><div class="person">${foto}<div><b>${esc(r.nombre)}</b>${r.documento ? `<small>C.C. ${esc(r.documento)}</small>` : ''}</div></div></td>
-                    <td>Torre <b>${esc(r.torre)}</b> · Apto <b>${esc(r.apto)}</b></td>
-                    <td>${r.placa ? `<span class="plate">${esc(r.placa)}</span>` : '<span class="none">Sin vehículo</span>'}</td>
-                    <td>${r.puesto ? `<span class="badge" style="--c:#34d399">${esc(r.puesto)}</span>` : '<span class="none">Sin asignar</span>'}</td>
-                </tr>`;
-            }).join("") : '<tr><td colspan="4" class="empty">No hay residentes registrados en este conjunto.</td></tr>';
-        }
+        renderHogares();
+        if (document.getElementById('vehiculos').classList.contains('active')) cargarVehiculos();
     } catch (e) {
         console.error(e);
     }
 }
+
+// ===================== RESIDENTES POR APARTAMENTO =====================
+let hogaresCache = [];
+const registroPanel = RegistroHogar.montar(document.getElementById('registroHogarPanel'), { avisar: (m, t) => notificar(m, t === 'aviso' ? 'aviso' : t) });
+
+function fotoValida(f) { return f && String(f).startsWith('data:image/'); }
+
+function renderHogares() {
+    const cont = document.getElementById('listaHogares');
+    const q = document.getElementById('buscarResidente').value.trim().toLowerCase();
+    const lista = !q ? hogaresCache : hogaresCache.filter(h =>
+        [h.nombre, h.torre, h.apto, `${h.torre}-${h.apto}`, ...(h.personas || []).map(p => p.nombre), ...(h.vehiculos || []).map(v => v.placa)]
+            .some(t => String(t || '').toLowerCase().includes(q)));
+    const personasTotal = hogaresCache.reduce((n, h) => n + 1 + (h.personas || []).length, 0);
+    document.getElementById('resumenResidentes').textContent =
+        `${hogaresCache.length} ${hogaresCache.length === 1 ? 'apartamento' : 'apartamentos'} · ${personasTotal} ${personasTotal === 1 ? 'persona' : 'personas'}`;
+    if (!lista.length) {
+        cont.innerHTML = `<div class="empty">${hogaresCache.length ? 'Ningún registro coincide con la búsqueda.' : 'Todavía no hay apartamentos registrados. Use «Nuevo registro» o comparta el enlace con los residentes.'}</div>`;
+        return;
+    }
+    cont.innerHTML = lista.map(h => {
+        const foto = fotoValida(h.foto_rostro) ? `<img src="${esc(h.foto_rostro)}" alt="">` : `<span class="ini">${esc(iniciales(h.nombre))}</span>`;
+        const n = 1 + (h.personas || []).length;
+        const placas = (h.vehiculos || []).map(v => v.placa
+            ? `<span class="plate">${esc(v.placa)}</span>`
+            : `<span class="badge">${esc(v.tipo)}</span>`).join('');
+        return `<button type="button" class="hogar" data-hogar="${Number(h.id)}">
+            <div class="hogar-top">${foto}<div><b>${esc(h.nombre)}</b><small>Torre ${esc(h.torre)} · Apto ${esc(h.apto)}</small></div></div>
+            <div class="hogar-chips">
+              <span class="badge" style="--c:#3ba7ff">${n} ${n === 1 ? 'persona' : 'personas'}</span>
+              ${placas || '<span class="none">Sin vehículos</span>'}
+            </div></button>`;
+    }).join('');
+}
+
+document.getElementById('buscarResidente').addEventListener('input', renderHogares);
+document.getElementById('listaHogares').addEventListener('click', e => {
+    const b = e.target.closest('[data-hogar]');
+    if (b) abrirHogar(Number(b.dataset.hogar));
+});
+
+async function abrirHogar(id) {
+    let h;
+    try { h = await api(`/api/residentes/${id}`); }
+    catch (err) { notificar(err.message, 'error'); return; }
+
+    const tarjeta = (nombre, detalle, foto) => `<div class="det-persona">
+        ${fotoValida(foto) ? `<img src="${esc(foto)}" alt="">` : `<span class="ini">${esc(iniciales(nombre))}</span>`}
+        <b>${esc(nombre)}</b><small>${esc(detalle)}</small></div>`;
+    const personas = [tarjeta(h.nombre, 'Titular' + (h.documento ? ` · C.C. ${h.documento}` : ''), h.foto_rostro)]
+        .concat((h.personas || []).map(p => tarjeta(p.nombre, [p.parentesco, p.documento ? `Doc. ${p.documento}` : ''].filter(Boolean).join(' · ') || 'Residente', p.foto_rostro)));
+    const vehiculos = (h.vehiculos || []).length
+        ? `<div class="table-wrap"><table><thead><tr><th>Placa</th><th>Tipo</th><th>Marca / color</th><th>Parqueadero</th></tr></thead><tbody>` +
+          h.vehiculos.map(v => `<tr>
+            <td>${v.placa ? `<span class="plate">${esc(v.placa)}</span>` : '<span class="none">Sin placa</span>'}</td>
+            <td>${esc(v.tipo)}</td>
+            <td>${esc([v.marca, v.color].filter(Boolean).join(' · ')) || '<span class="none">—</span>'}</td>
+            <td>${v.puesto ? `<span class="badge" style="--c:#34d399">${esc(v.puesto)}</span>` : '<span class="none">Sin asignar</span>'}</td></tr>`).join('') +
+          '</tbody></table></div>'
+        : '<p class="none" style="margin-top:8px">Este apartamento no tiene vehículos registrados.</p>';
+
+    const fondo = document.createElement('div');
+    fondo.className = 'modal-bg';
+    fondo.innerHTML = `
+      <div class="modal ancho" role="dialog" aria-modal="true">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+          <div><h3>Torre ${esc(h.torre)} · Apartamento ${esc(h.apto)}</h3>
+            <p>${esc(h.nombre)}${h.telefono ? ` · Cel. ${esc(h.telefono)}` : ''} · Registrado ${esc(h.creado_en || '')}</p></div>
+          <button type="button" class="btn" data-cerrar>Cerrar</button>
+        </div>
+        <div class="det-titulo">Personas que viven aquí (${personas.length})</div>
+        <div class="det-grid">${personas.join('')}</div>
+        <div class="det-titulo">Vehículos (${(h.vehiculos || []).length})</div>
+        ${vehiculos}
+        ${rolUsuarioActual === 'admin' ? `<div class="acciones"><button type="button" class="btn btn-eliminar" data-borrar-hogar>
+            <svg class="i" style="width:14px;height:14px"><use href="#i-trash"/></svg>Eliminar registro del apartamento</button></div>` : ''}
+      </div>`;
+    document.body.appendChild(fondo);
+    const cerrar = () => { document.removeEventListener('keydown', alEscape); fondo.remove(); };
+    const alEscape = e => { if (e.key === 'Escape') cerrar(); };
+    document.addEventListener('keydown', alEscape);
+    fondo.addEventListener('click', async e => {
+        if (e.target === fondo || e.target.closest('[data-cerrar]')) return cerrar();
+        if (e.target.closest('[data-borrar-hogar]')) {
+            const ok = await confirmar({
+                titulo: `Eliminar Torre ${h.torre} · Apto ${h.apto}`,
+                mensaje: `Se borrarán ${personas.length} ${personas.length === 1 ? 'persona' : 'personas'} y ${(h.vehiculos || []).length} vehículo(s) de este apartamento.\nEsta acción no se puede deshacer.`,
+                boton: 'Eliminar', peligro: true
+            });
+            if (!ok) return;
+            try {
+                await api(`/api/residentes/${h.id}`, { method: 'DELETE' });
+                cerrar();
+                notificar('Registro del apartamento eliminado.');
+                recargar();
+            } catch (err) { notificar(err.message, 'error'); }
+        }
+    });
+}
+
+function mostrarNuevoRegistro(mostrar) {
+    document.getElementById('panelNuevoRegistro').style.display = mostrar ? 'block' : 'none';
+    document.getElementById('btnNuevoRegistro').style.display = mostrar ? 'none' : 'inline-flex';
+    if (!mostrar) registroPanel.reiniciar();
+    else document.querySelector('#registroHogarPanel [data-campo="nombre"]').focus();
+}
+document.getElementById('btnNuevoRegistro').onclick = () => mostrarNuevoRegistro(true);
+document.getElementById('btnCancelarRegistro').onclick = () => mostrarNuevoRegistro(false);
+
+function enlacePortal() { return `${location.origin}/residente?conjunto=${encodeURIComponent(conjuntoActualId || '')}`; }
+document.getElementById('btnCopiarEnlace').onclick = async () => {
+    const texto = enlacePortal();
+    try { await navigator.clipboard.writeText(texto); notificar('Enlace copiado. Péguelo en WhatsApp para enviarlo a los residentes.'); }
+    catch (e) {
+        const r = document.createRange(); r.selectNodeContents(document.getElementById('enlacePortal'));
+        const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+        notificar('Seleccioné el enlace: cópielo con clic derecho → Copiar.', 'info');
+    }
+};
+
+// ===================== VEHÍCULOS =====================
+let temporizadorPlaca = null;
+async function cargarVehiculos() {
+    if (!tokenSesion) return;
+    const q = document.getElementById('buscarPlaca').value.trim();
+    const tbody = document.getElementById('tablaVehiculos');
+    try {
+        const lista = await api('/api/vehiculos' + (q ? `?q=${encodeURIComponent(q)}` : ''));
+        document.getElementById('resumenVehiculos').textContent = q
+            ? `${lista.length} ${lista.length === 1 ? 'resultado' : 'resultados'} para "${q.toUpperCase()}"`
+            : `${lista.length} ${lista.length === 1 ? 'vehículo registrado' : 'vehículos registrados'}`;
+        tbody.innerHTML = lista.length ? lista.map(v => `<tr>
+            <td>${v.placa ? `<span class="plate">${esc(v.placa)}</span>` : '<span class="none">Sin placa</span>'}</td>
+            <td>${esc(v.tipo)}</td>
+            <td>${esc([v.marca, v.color].filter(Boolean).join(' · ')) || '<span class="none">—</span>'}</td>
+            <td>${v.puesto ? `<span class="badge" style="--c:#34d399">${esc(v.puesto)}</span>` : '<span class="none">Sin asignar</span>'}</td>
+            <td>Torre <b>${esc(v.torre)}</b> · Apto <b>${esc(v.apto)}</b></td>
+            <td><a href="#" data-hogar-veh="${Number(v.residente_id)}" style="color:var(--accent)">${esc(v.residente)}</a></td></tr>`).join('')
+            : `<tr><td colspan="6" class="empty">${q ? 'Esa placa no está registrada en este conjunto.' : 'Todavía no hay vehículos registrados.'}</td></tr>`;
+    } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty">No se pudieron cargar los vehículos: ${esc(err.message)}</td></tr>`;
+    }
+}
+document.getElementById('buscarPlaca').addEventListener('input', e => {
+    e.target.value = e.target.value.toUpperCase();
+    clearTimeout(temporizadorPlaca);
+    temporizadorPlaca = setTimeout(cargarVehiculos, 300);
+});
+document.getElementById('tablaVehiculos').addEventListener('click', e => {
+    const a = e.target.closest('[data-hogar-veh]');
+    if (!a) return;
+    e.preventDefault();
+    abrirHogar(Number(a.dataset.hogarVeh));
+});
 
 // ===================== FORMULARIOS =====================
 function datosFormulario(form) {
@@ -916,17 +1375,19 @@ async function enviarFormulario(form, accion) {
 document.getElementById("fRes").onsubmit = e => {
     e.preventDefault();
     const form = e.target;
+    let datos;
+    try { datos = registroPanel.datos(); }
+    catch (err) { notificar(err.message, 'aviso'); return; }
     enviarFormulario(form, async () => {
+        let r;
         try {
-            await api("/api/residentes", { method: "POST", body: JSON.stringify(datosFormulario(form)) });
+            r = await api("/api/residentes", { method: "POST", body: JSON.stringify(datos) });
         } catch (err) {
             throw new Error("Error al guardar: " + err.message);
         }
-        form.reset();
-        document.getElementById('fotoRostroInput').value = "";
-        document.getElementById('previewRostro').innerHTML = "Sin foto";
+        mostrarNuevoRegistro(false);
         await recargar();
-        notificar("Residente guardado con su biometría, placa y parqueadero.");
+        notificar(`Apartamento guardado: ${r.personas} ${r.personas === 1 ? 'persona' : 'personas'} y ${r.vehiculos} ${r.vehiculos === 1 ? 'vehículo' : 'vehículos'}.`);
     });
 };
 
@@ -984,6 +1445,8 @@ document.getElementById("fPassChange").onsubmit = e => {
         notificar("Contraseña actualizada correctamente.");
     });
 };
+
+restaurarSesion();
 </script>
 </body>
 </html>

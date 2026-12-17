@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#060b14">
 <link rel="icon" href="/static/logo.png">
 <link rel="apple-touch-icon" href="/static/logo.png">
+<link rel="stylesheet" href="/static/registro_hogar.css?v=1">
 <style>
 :root {
   --bg:#060b14; --bg2:#09111e; --surface:#0d1726; --surface2:#122036; --surface3:#172a45;
@@ -29,7 +30,7 @@ body { min-height:100vh; color:var(--text); font-family:var(--font); font-size:1
 button { cursor:pointer; font:inherit; color:inherit }
 svg.i { width:18px; height:18px; flex:none; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
 
-.card { width:100%; max-width:760px; background:rgba(13,23,38,.86); border:1px solid var(--line2); border-radius:22px; box-shadow:0 30px 80px rgba(0,0,0,.55); backdrop-filter:blur(12px); overflow:hidden }
+.card { width:100%; max-width:860px; background:rgba(13,23,38,.86); border:1px solid var(--line2); border-radius:22px; box-shadow:0 30px 80px rgba(0,0,0,.55); backdrop-filter:blur(12px); overflow:hidden }
 .top { display:flex; align-items:center; gap:16px; padding:26px 30px; border-bottom:1px solid var(--line); background:linear-gradient(120deg, rgba(59,167,255,.13), transparent 60%) }
 .top img { width:72px; height:72px; object-fit:contain; filter:drop-shadow(0 4px 16px rgba(242,193,78,.35)) }
 .top h1 { margin:0; font-size:21px; letter-spacing:.4px } .top h1 span { color:var(--gold) }
@@ -48,14 +49,6 @@ input, select { width:100%; padding:12px 13px; border:1px solid var(--line2); bo
 input::placeholder { color:#53647d }
 input:focus, select:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(59,167,255,.18) }
 select { appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238597b2' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 13px center; padding-right:36px }
-
-.bio { display:grid; grid-template-columns:1.2fr 1fr; gap:16px; align-items:center; margin-bottom:26px }
-.bio-frame { position:relative; aspect-ratio:4/3; border-radius:14px; overflow:hidden; background:#03070d; border:1px solid var(--line2) }
-.bio-frame video { width:100%; height:100%; object-fit:cover; display:block; transform:scaleX(-1) }
-.bio-oval { position:absolute; left:50%; top:47%; width:46%; height:68%; transform:translate(-50%,-50%); border:2px dashed rgba(59,167,255,.65); border-radius:50%; box-shadow:0 0 0 999px rgba(3,7,13,.35); pointer-events:none }
-.bio-side { display:grid; gap:12px; justify-items:start }
-#previewRostro { width:110px; height:110px; border-radius:14px; border:1px dashed var(--line2); display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:12px; overflow:hidden; text-align:center }
-#estadoCaptura { color:var(--muted); font-size:12.5px }
 
 .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; background:var(--surface2); border:1px solid var(--line2); padding:10px 16px; border-radius:10px; font-size:13px; font-weight:600; transition:background .15s, transform .1s, opacity .15s }
 .btn:hover { background:var(--surface3) } .btn:active { transform:translateY(1px) }
@@ -86,9 +79,7 @@ select { appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns=
   body { padding:0; align-items:stretch }
   .card { border-radius:0; border:none; min-height:100vh }
   .top { padding:20px } form { padding:20px }
-  .grid, .bio { grid-template-columns:1fr }
-  .bio-side { grid-template-columns:auto 1fr; align-items:center; justify-items:stretch }
-  #previewRostro { width:80px; height:80px; grid-row:span 2 }
+  .grid { grid-template-columns:1fr }
 }
 </style>
 </head>
@@ -113,7 +104,7 @@ select { appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns=
     <img src="/static/logo.png" onerror="this.style.display='none'" alt="Suprenamar">
     <div>
       <h1>SUPRENAMAR <span>VIGÍA IA</span></h1>
-      <p>Portal de registro para residentes · Complete sus datos en menos de 2 minutos</p>
+      <p>Registro del apartamento · Residentes, personas que viven con usted y vehículos</p>
     </div>
   </div>
 
@@ -126,50 +117,26 @@ select { appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns=
       </div>
     </div>
 
-    <div class="sec"><svg class="i"><use href="#i-user"/></svg>Datos personales</div>
-    <div class="grid">
-      <div class="field full"><label>Nombre completo</label><input name="nombre" placeholder="Ej: Carlos Andrés Leyton" autocomplete="name" required></div>
-      <div class="field"><label>Documento de identidad <span class="opt">(opcional)</span></label><input name="documento" placeholder="Número de cédula" inputmode="numeric"></div>
-      <div class="field"><label>Torre / bloque</label><input name="torre" placeholder="Ej: 2" required></div>
-      <div class="field"><label>Apartamento</label><input name="apto" placeholder="Ej: 301" required></div>
-    </div>
+    <div id="registroHogar"></div>
 
-    <div class="sec"><svg class="i"><use href="#i-car"/></svg>Vehículo y parqueadero</div>
-    <div class="grid">
-      <div class="field"><label>Placa del vehículo <span class="opt">(opcional)</span></label><input name="placa" placeholder="Ej: ABC-123" style="text-transform:uppercase"></div>
-      <div class="field"><label>Puesto de parqueadero <span class="opt">(opcional)</span></label><input name="puesto" placeholder="Ej: P-45"></div>
-    </div>
-
-    <div class="sec"><svg class="i"><use href="#i-face"/></svg>Registro facial <span style="text-transform:none;letter-spacing:0;font-weight:400">(opcional)</span></div>
-    <div class="bio">
-      <div class="bio-frame"><video id="camaraResidente" autoplay playsinline muted></video><div class="bio-oval"></div></div>
-      <canvas id="canvasResidente" style="display:none;"></canvas>
-      <div class="bio-side">
-        <div id="previewRostro">Sin foto</div>
-        <button type="button" class="btn" onclick="capturarRostro()"><svg class="i"><use href="#i-cam"/></svg>Tomar foto</button>
-        <small id="estadoCaptura">Activando cámara...</small>
-      </div>
-    </div>
-    <input type="hidden" name="foto_rostro" id="fotoRostroInput">
-
-    <button type="submit" class="btn primary"><svg class="i"><use href="#i-check"/></svg>Guardar mi registro</button>
+    <button type="submit" class="btn primary"><svg class="i"><use href="#i-check"/></svg>Guardar registro del apartamento</button>
     <div class="nota"><svg class="i"><use href="#i-lock"/></svg>Sus datos se guardan de forma segura y solo los ve el personal de seguridad de su conjunto.</div>
   </form>
 
   <div class="exito" id="pantallaExito">
     <div class="ico"><svg class="i"><use href="#i-ok"/></svg></div>
     <h2>¡Registro exitoso!</h2>
-    <p>Sus datos, vehículo y registro facial quedaron guardados en el sistema de seguridad de su conjunto.</p>
-    <button type="button" class="btn" id="btnOtro">Registrar a otra persona</button>
+    <p id="textoExito">Los datos del apartamento quedaron guardados en el sistema de seguridad de su conjunto.</p>
+    <button type="button" class="btn" id="btnOtro">Registrar otro apartamento</button>
   </div>
 
-  <div class="foot"><a href="/">← Acceso del personal de seguridad</a></div>
+  <div class="foot"><a href="/">← Página principal de Vigía IA</a></div>
 </div>
 
 <div id="toasts"></div>
 
+<script src="/static/registro_hogar.js?v=1"></script>
 <script>
-let localStream = null;
 
 function esc(valor) {
     return String(valor ?? '')
@@ -217,48 +184,19 @@ async function cargarConjuntos() {
         select.innerHTML = '<option value="">Seleccione su conjunto...</option>' +
             conjuntos.map(c => `<option value="${Number(c.id)}">${esc(c.nombre)}</option>`).join('');
         if (conjuntos.length === 1) select.value = String(conjuntos[0].id);
+        // Enlace propio de cada conjunto: /residente?conjunto=ID deja el conjunto ya elegido.
+        const propio = new URLSearchParams(location.search).get('conjunto');
+        if (propio && conjuntos.some(c => String(c.id) === propio)) {
+            select.value = propio;
+            select.disabled = true;
+        }
     } catch (e) {
         select.innerHTML = '<option value="">No se pudieron cargar los conjuntos (recargue la página)</option>';
     }
 }
 cargarConjuntos();
 
-async function iniciarCamara() {
-    const estado = document.getElementById('estadoCaptura');
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        estado.textContent = "Este navegador no permite usar la cámara. Puede registrarse sin foto.";
-        return;
-    }
-    try {
-        const video = document.getElementById('camaraResidente');
-        localStream = await navigator.mediaDevices.getUserMedia({ video: { width: 480, height: 360, facingMode: 'user' } });
-        video.srcObject = localStream;
-        estado.textContent = "Ubique su rostro dentro del óvalo y toque «Tomar foto».";
-    } catch (e) {
-        estado.textContent = "No se pudo activar la cámara. Puede registrarse sin foto.";
-    }
-}
-iniciarCamara();
-
-function capturarRostro() {
-    const video = document.getElementById('camaraResidente');
-    const canvas = document.getElementById('canvasResidente');
-    if (!localStream || !video.videoWidth) {
-        notificar("La cámara no está activa. Permita el acceso a la cámara o regístrese sin foto.", 'aviso');
-        return;
-    }
-    canvas.width = 240;
-    canvas.height = 180;
-    const ctx = canvas.getContext('2d');
-    ctx.translate(canvas.width, 0);
-    ctx.scale(-1, 1); // misma orientación que la vista previa (espejo)
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
-
-    document.getElementById('fotoRostroInput').value = dataUrl;
-    document.getElementById('previewRostro').innerHTML = `<img src="${dataUrl}" alt="Su foto" style="width:100%; height:100%; object-fit:cover;">`;
-    document.getElementById('estadoCaptura').textContent = "¡Rostro capturado! Puede repetir la foto si lo desea.";
-}
+const registro = RegistroHogar.montar(document.getElementById('registroHogar'), { avisar: notificar });
 
 document.getElementById('fResidentePortal').onsubmit = async (e) => {
     e.preventDefault();
@@ -268,8 +206,9 @@ document.getElementById('fResidentePortal').onsubmit = async (e) => {
         notificar("Seleccione su conjunto residencial.", 'aviso');
         return;
     }
-    const formData = Object.fromEntries(new FormData(form));
-    Object.keys(formData).forEach(k => { if (typeof formData[k] === 'string') formData[k] = formData[k].trim(); });
+    let datos;
+    try { datos = registro.datos(); }
+    catch (err) { notificar(err.message, 'aviso'); return; }
 
     const boton = form.querySelector('button[type="submit"]');
     boton.disabled = true;
@@ -279,17 +218,17 @@ document.getElementById('fResidentePortal').onsubmit = async (e) => {
             r = await fetch(`/api/residentes?conjunto_id=${encodeURIComponent(conjunto_id)}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(formData)
+                body: JSON.stringify(datos)
             });
         } catch (err) {
             throw new Error("Sin conexión con el servidor. Verifique su internet.");
         }
-        await leerRespuesta(r);
+        const res = await leerRespuesta(r);
 
-        form.reset();
-        document.getElementById('pConjunto').value = conjunto_id;
-        document.getElementById('fotoRostroInput').value = "";
-        document.getElementById('previewRostro').innerHTML = "Sin foto";
+        registro.reiniciar();
+        const n = Number(res.personas) || 1, v = Number(res.vehiculos) || 0;
+        document.getElementById('textoExito').textContent =
+            `Quedaron guardadas ${n} ${n === 1 ? 'persona' : 'personas'} y ${v} ${v === 1 ? 'vehículo' : 'vehículos'} en el sistema de seguridad de su conjunto.`;
         form.style.display = 'none';
         document.getElementById('pantallaExito').style.display = 'block';
         window.scrollTo(0, 0);
@@ -303,7 +242,7 @@ document.getElementById('fResidentePortal').onsubmit = async (e) => {
 document.getElementById('btnOtro').onclick = () => {
     document.getElementById('pantallaExito').style.display = 'none';
     document.getElementById('fResidentePortal').style.display = 'block';
-    document.getElementById('estadoCaptura').textContent = localStream ? "Ubique su rostro dentro del óvalo y toque «Tomar foto»." : document.getElementById('estadoCaptura').textContent;
+    window.scrollTo(0, 0);
 };
 </script>
 </body>

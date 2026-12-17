@@ -1,0 +1,48 @@
+/* Formulario de registro del apartamento (portal de residentes y panel Vigía). */
+.rh { --rh-line: var(--line2, rgba(148,178,220,.2)); --rh-bg: var(--bg2, #09111e); --rh-card: var(--surface2, #122036); --rh-muted: var(--muted, #8597b2); --rh-accent: var(--accent, #3ba7ff); --rh-ok: var(--ok, #34d399); --rh-danger: var(--danger, #f87171) }
+.rh-sec { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 12px; flex-wrap:wrap }
+.rh-sec h3 { display:flex; align-items:center; gap:10px; margin:0; font-size:12px; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; color:var(--rh-muted) }
+.rh-sec h3 svg { color:var(--rh-accent); width:28px; height:28px; padding:6px; border-radius:8px; background:rgba(59,167,255,.1); flex:none; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
+.rh-sec h3 small { text-transform:none; letter-spacing:0; font-weight:400 }
+.rh-bloque { margin-bottom:26px }
+.rh-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 14px }
+.rh-grid.tres { grid-template-columns:repeat(3,minmax(0,1fr)) }
+.rh .full { grid-column:1 / -1 }
+.rh-campo { display:flex; flex-direction:column; min-width:0 }
+.rh-campo label { margin-bottom:6px }
+.rh-tarjeta { position:relative; display:grid; grid-template-columns:112px 1fr; gap:16px; padding:16px; border-radius:14px; background:rgba(9,17,30,.6); border:1px solid var(--rh-line); margin-bottom:12px }
+.rh-tarjeta.sin-foto { grid-template-columns:1fr }
+.rh-tarjeta .rh-num { position:absolute; top:-9px; left:14px; padding:1px 9px; border-radius:999px; font-size:11px; font-weight:700; color:var(--rh-accent); background:var(--rh-bg); border:1px solid var(--rh-line) }
+.rh-quitar { position:absolute; top:10px; right:10px; width:30px; height:30px; display:grid; place-items:center; border-radius:8px; border:1px solid rgba(248,113,113,.35); background:rgba(248,113,113,.08); color:var(--rh-danger); cursor:pointer; padding:0 }
+.rh-quitar:hover { background:rgba(248,113,113,.2) }
+.rh-quitar svg, .rh-btn svg { width:16px; height:16px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex:none }
+.rh-tarjeta .rh-grid { padding-right:34px }
+.rh-foto { display:grid; gap:8px; align-content:start; justify-items:center }
+.rh-foto .rh-marco { width:104px; height:104px; border-radius:14px; overflow:hidden; display:grid; place-items:center; text-align:center; font-size:11.5px; color:var(--rh-muted); border:1px dashed var(--rh-line); background:var(--rh-bg) }
+.rh-foto .rh-marco.ok { border:2px solid var(--rh-ok) }
+.rh-foto .rh-marco img { width:100%; height:100%; object-fit:cover }
+.rh-btn { display:inline-flex; align-items:center; justify-content:center; gap:7px; padding:8px 12px; border-radius:9px; border:1px solid var(--rh-line); background:var(--rh-card); color:inherit; font:inherit; font-size:12.5px; font-weight:600; cursor:pointer; white-space:nowrap }
+.rh-btn:hover { filter:brightness(1.15) }
+.rh-btn.mini { padding:6px 10px; font-size:12px; width:104px }
+.rh-btn.agregar { color:var(--rh-accent); border-style:dashed; background:rgba(59,167,255,.06) }
+.rh-vacio { padding:14px; border-radius:12px; border:1px dashed var(--rh-line); color:var(--rh-muted); font-size:13px; text-align:center; margin-bottom:12px }
+.rh-placa { text-transform:uppercase; font-family:ui-monospace,"Cascadia Mono",Consolas,monospace; letter-spacing:1px; font-weight:700 }
+
+/* Cámara para tomar las fotos */
+.rh-cam-fondo { position:fixed; inset:0; z-index:200; display:grid; place-items:center; padding:16px; background:rgba(2,6,12,.78); backdrop-filter:blur(4px) }
+.rh-cam { width:min(560px, 100%); padding:18px; border-radius:18px; background:var(--surface, #0d1726); border:1px solid var(--rh-line); box-shadow:0 30px 80px rgba(0,0,0,.6) }
+.rh-cam h4 { margin:0 0 4px; font-size:16px }
+.rh-cam p { margin:0 0 12px; color:var(--rh-muted); font-size:13px }
+.rh-cam .rh-video { position:relative; aspect-ratio:4/3; border-radius:14px; overflow:hidden; background:#03070d; border:1px solid var(--rh-line); display:grid; place-items:center; color:var(--rh-muted); text-align:center; padding:0 }
+.rh-cam video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transform:scaleX(-1) }
+.rh-cam .rh-ovalo { position:absolute; left:50%; top:47%; width:46%; height:70%; transform:translate(-50%,-50%); border:2px dashed rgba(59,167,255,.7); border-radius:50%; box-shadow:0 0 0 999px rgba(3,7,13,.35); pointer-events:none }
+.rh-cam .rh-acciones { display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap; margin-top:14px }
+.rh-cam .rh-btn.principal { color:#fff; background:linear-gradient(180deg, #3ba7ff, #1f7fd6); border-color:#4fb2ff; padding:10px 16px }
+
+@media (max-width: 640px) {
+  .rh-grid, .rh-grid.tres { grid-template-columns:1fr }
+  .rh-tarjeta { grid-template-columns:1fr }
+  .rh-foto { grid-template-columns:auto 1fr; justify-items:start; align-items:center }
+  .rh-foto .rh-marco { grid-row:span 3; width:88px; height:88px }
+  .rh-btn.mini { width:auto }
+}

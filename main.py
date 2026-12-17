@@ -6,8 +6,10 @@ Arranque en Render:
 """
 import hashlib
 import hmac
+import os
 import secrets
 import sqlite3
+import time
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -15,7 +17,7 @@ from typing import Any, Optional
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, field_validator
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -26,11 +28,24 @@ BASE_DIR = Path(__file__).resolve().parent
 DB_PATH = BASE_DIR / "vigia.db"
 TEMPLATES_DIR = BASE_DIR / "app" / "templates"
 STATIC_DIR = BASE_DIR / "app" / "static"
+DESCARGAS_DIR = BASE_DIR / "descargas"
+INSTALADOR_WINDOWS = DESCARGAS_DIR / "VigiaIA.exe"
+VERSION_APP = "1.1.0"
+MARCA_APP = "VigiaIA-App/"  # La app de escritorio agrega esto a su identificación (User-Agent).
+
+# Usuario y contraseña generales para descargar la app desde el sitio web.
+# Se cambian en Render > Environment (variables DESCARGA_USUARIO y DESCARGA_CLAVE).
+DESCARGA_USUARIO = os.environ.get("DESCARGA_USUARIO", "descargas")
+DESCARGA_CLAVE = os.environ.get("DESCARGA_CLAVE", "Suprenamar2026")
 
 # Colombia no usa horario de verano: UTC-5 fijo (Render corre en UTC).
 ZONA_CO = timezone(timedelta(hours=-5))
-DURACION_SESION = timedelta(hours=12)
-MAX_FOTO_BYTES = 3 * 1024 * 1024  # 3 MB de texto Base64
+# La sesión del puesto de vigilancia no vence sola: solo se cierra con "Cerrar turno".
+DURACION_SESION = timedelta(days=3650)
+MAX_FOTO_BYTES = 1_500_000  # 1,5 MB de texto Base64 por foto
+MAX_PERSONAS_HOGAR = 15
+MAX_VEHICULOS_HOGAR = 10
+TIPOS_VEHICULO = ("Carro", "Moto", "Bicicleta", "Otro")
 ROLES_VALIDOS = ("admin", "guarda")
 
 if STATIC_DIR.is_dir():
@@ -171,6 +186,36 @@ def inicializar_db():
                 expira_en TEXT NOT NULL
             )
         """)
+        # Personas que viven en el apartamento del residente titular.
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS residente_personas (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                residente_id INTEGER NOT NULL,
+                conjunto_id INTEGER NOT NULL,
+                nombre TEXT NOT NULL,
+                documento TEXT DEFAULT '',
+                parentesco TEXT DEFAULT '',
+                foto_rostro TEXT DEFAULT '',
+                creado_en TEXT
+            )
+        """)
+        # Vehículos del apartamento.
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS residente_vehiculos (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                residente_id INTEGER NOT NULL,
+                conjunto_id INTEGER NOT NULL,
+                tipo TEXT DEFAULT 'Carro',
+                placa TEXT DEFAULT '',
+                marca TEXT DEFAULT '',
+                color TEXT DEFAULT '',
+                puesto TEXT DEFAULT '',
+                creado_en TEXT
+            )
+        """)
+        db.execute("CREATE INDEX IF NOT EXISTS idx_personas_res ON residente_personas(residente_id)")
+        db.execute("CREATE INDEX IF NOT EXISTS idx_vehiculos_res ON residente_vehiculos(residente_id)")
+        db.execute("CREATE INDEX IF NOT EXISTS idx_vehiculos_placa ON residente_vehiculos(conjunto_id, placa)")
 
         # Migración: bases de datos creadas con versiones anteriores.
         asegurar_columna(db, "conjuntos", "activo", "INTEGER DEFAULT 1")
@@ -179,6 +224,7 @@ def inicializar_db():
         for col in ("documento", "placa", "puesto", "foto_rostro"):
             asegurar_columna(db, "residentes", col, "TEXT DEFAULT ''")
         asegurar_columna(db, "residentes", "creado_en", "TEXT")
+        asegurar_columna(db, "residentes", "telefono", "TEXT DEFAULT ''")
         asegurar_columna(db, "residentes", "conjunto_id", "INTEGER DEFAULT 1")
         asegurar_columna(db, "visitantes", "placa", "TEXT DEFAULT ''")
         asegurar_columna(db, "visitantes", "conjunto_id", "INTEGER DEFAULT 1")
@@ -197,6 +243,32 @@ def inicializar_db():
                 (hash_password("12345"),),
             )
         db.execute("DELETE FROM sesiones WHERE expira_en < ?", (ahora_co(),))
+
+        # Migración: la placa y el puesto que antes iban en el residente pasan a "vehículos".
+        antiguos = db.execute(
+            """
+            SELECT r.id, r.conjunto_id, r.placa, r.puesto, r.creado_en FROM residentes r
+            WHERE TRIM(COALESCE(r.placa, '')) <> ''
+              AND NOT EXISTS (SELECT 1 FROM residente_vehiculos v WHERE v.residente_id = r.id)
+            """
+        ).fetchall()
+        for r in antiguos:
+            db.execute(
+                "INSERT INTO residente_vehiculos(residente_id, conjunto_id, tipo, placa, puesto, creado_en) VALUES(?, ?, 'Carro', ?, ?, ?)",
+                (r["id"], r["conjunto_id"] or 1, normalizar_placa(r["placa"]), r["puesto"] or "", r["creado_en"] or ahora_co()),
+            )
+
+
+def normalizar_placa(placa: Optional[str]) -> str:
+    """'abc-123 ' -> 'ABC123' (para buscar y comparar placas sin importar guiones o espacios)."""
+    return "".join(ch for ch in (placa or "").upper() if ch.isalnum())
+
+
+def foto_valida(foto: Optional[str]) -> str:
+    foto = limpio(foto)
+    if foto and (not foto.startswith("data:image/") or len(foto) > MAX_FOTO_BYTES):
+        return ""  # Foto inválida o demasiado grande: se guarda el registro sin foto.
+    return foto
 
 
 inicializar_db()
@@ -249,14 +321,34 @@ class EntradaTexto(BaseModel):
         return v
 
 
-class Residente(EntradaTexto):
+class PersonaHogar(EntradaTexto):
     nombre: Optional[str] = ""
     documento: Optional[str] = ""
+    parentesco: Optional[str] = ""
+    foto_rostro: Optional[str] = ""
+
+
+class VehiculoHogar(EntradaTexto):
+    tipo: Optional[str] = "Carro"
+    placa: Optional[str] = ""
+    marca: Optional[str] = ""
+    color: Optional[str] = ""
+    puesto: Optional[str] = ""
+
+
+class Residente(EntradaTexto):
+    """Registro de un apartamento: residente titular, personas que viven ahí y vehículos."""
+    nombre: Optional[str] = ""
+    documento: Optional[str] = ""
+    telefono: Optional[str] = ""
     torre: Optional[str] = ""
     apto: Optional[str] = ""
+    foto_rostro: Optional[str] = ""
+    # Formato antiguo (un solo vehículo): se sigue aceptando.
     placa: Optional[str] = ""
     puesto: Optional[str] = ""
-    foto_rostro: Optional[str] = ""
+    personas: Optional[list[PersonaHogar]] = None
+    vehiculos: Optional[list[VehiculoHogar]] = None
 
 
 class Visitante(EntradaTexto):
@@ -350,9 +442,51 @@ def registrar_movimiento(db, persona: str, tipo: str, evento: str, conjunto_id: 
 # ---------------------------------------------------------------------------
 # Páginas
 # ---------------------------------------------------------------------------
+def es_app_escritorio(request: Request) -> bool:
+    return MARCA_APP in request.headers.get("user-agent", "")
+
+
 @app.get("/")
-def read_index():
-    return FileResponse(str(TEMPLATES_DIR / "index.html"))
+def pagina_descarga():
+    # El sitio web solo muestra la página de descarga de la aplicación.
+    return FileResponse(str(TEMPLATES_DIR / "descarga.html"))
+
+
+@app.get("/app")
+def panel_vigia(request: Request):
+    # El panel de Vigía solo se abre dentro de la aplicación de escritorio.
+    if not es_app_escritorio(request):
+        return RedirectResponse("/", status_code=302)
+    return FileResponse(str(TEMPLATES_DIR / "index.html"), headers={"Cache-Control": "no-store"})
+
+
+class CredencialesDescarga(EntradaTexto):
+    usuario: Optional[str] = ""
+    clave: Optional[str] = ""
+
+
+@app.get("/api/descarga/info")
+def info_descarga():
+    disponible = INSTALADOR_WINDOWS.is_file()
+    tamano = round(INSTALADOR_WINDOWS.stat().st_size / (1024 * 1024), 1) if disponible else 0
+    return {"disponible": disponible, "version": VERSION_APP, "tamano_mb": tamano, "sistema": "Windows 10 / 11"}
+
+
+@app.post("/api/descarga")
+def descargar_app(d: CredencialesDescarga):
+    usuario_ok = hmac.compare_digest(limpio(d.usuario), DESCARGA_USUARIO)
+    clave_ok = hmac.compare_digest(limpio(d.clave), DESCARGA_CLAVE)
+    if not (usuario_ok and clave_ok):
+        time.sleep(1.5)  # Frena intentos repetidos de adivinar la clave.
+        raise HTTPException(status_code=401, detail="Usuario o contraseña de descarga incorrectos.")
+    if not INSTALADOR_WINDOWS.is_file():
+        raise HTTPException(status_code=503, detail="El instalador no está disponible en este momento.")
+    return FileResponse(
+        str(INSTALADOR_WINDOWS),
+        media_type="application/octet-stream",
+        filename="VigiaIA.exe",
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @app.get("/residente")
@@ -370,7 +504,7 @@ def manifest():
     return {
         "name": "SUPRENAMAR VIGÍA IA",
         "short_name": "SUPRENAMAR",
-        "start_url": "/",
+        "start_url": "/residente",
         "display": "standalone",
         "background_color": "#07111f",
         "theme_color": "#0a1727",
@@ -418,6 +552,18 @@ def login_sistema(d: UsuarioLogin):
             "conjunto_id": user["conjunto_id"],
             "conjunto_nombre": user["conjunto_nombre"],
         }
+
+
+@app.get("/api/sesion")
+def sesion_actual(usuario=Depends(usuario_actual)):
+    """La app vuelve a abrir el turno guardado sin pedir la contraseña otra vez."""
+    return {
+        "username": usuario["username"],
+        "nombre": usuario["nombre_completo"],
+        "rol": usuario["rol"],
+        "conjunto_id": usuario["conjunto_id"],
+        "conjunto_nombre": usuario["conjunto_nombre"],
+    }
 
 
 @app.post("/api/logout")
@@ -503,7 +649,7 @@ def eliminar_conjunto(conjunto_id: int, admin=Depends(solo_admin)):
             "DELETE FROM sesiones WHERE usuario_id IN (SELECT id FROM usuarios WHERE conjunto_id = ?)",
             (conjunto_id,),
         )
-        for tabla in ("residentes", "visitantes", "domicilios", "movimientos", "usuarios"):
+        for tabla in ("residente_personas", "residente_vehiculos", "residentes", "visitantes", "domicilios", "movimientos", "usuarios"):
             db.execute(f"DELETE FROM {tabla} WHERE conjunto_id = ?", (conjunto_id,))
         # Tabla de versiones antiguas, si existe.
         if db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='alertas_ia'").fetchone():
@@ -515,17 +661,104 @@ def eliminar_conjunto(conjunto_id: int, admin=Depends(solo_admin)):
 # ---------------------------------------------------------------------------
 # Residentes
 # ---------------------------------------------------------------------------
+# Cada registro es un apartamento: el residente titular, las personas que viven
+# con él (cada una con su foto) y los vehículos. Todo queda en su conjunto.
+def _hogares(db, conjunto_id: int, residente_id: Optional[int] = None, con_fotos: bool = False):
+    filtro, params = "conjunto_id = ?", [conjunto_id]
+    if residente_id is not None:
+        filtro += " AND id = ?"
+        params.append(residente_id)
+    titulares = db.execute(
+        f"""
+        SELECT id, nombre, documento, telefono, torre, apto, foto_rostro, creado_en, conjunto_id
+        FROM residentes WHERE {filtro} ORDER BY id DESC
+        """,
+        params,
+    ).fetchall()
+    if not titulares:
+        return []
+    ids = [t["id"] for t in titulares]
+    marcas = ",".join("?" * len(ids))
+    personas: dict = {}
+    for p in db.execute(
+        f"SELECT id, residente_id, nombre, documento, parentesco, foto_rostro FROM residente_personas WHERE residente_id IN ({marcas}) ORDER BY id",
+        ids,
+    ).fetchall():
+        dato = {"id": p["id"], "nombre": p["nombre"], "documento": p["documento"], "parentesco": p["parentesco"],
+                "tiene_foto": bool(p["foto_rostro"])}
+        if con_fotos:
+            dato["foto_rostro"] = p["foto_rostro"]
+        personas.setdefault(p["residente_id"], []).append(dato)
+    vehiculos: dict = {}
+    for v in db.execute(
+        f"SELECT id, residente_id, tipo, placa, marca, color, puesto FROM residente_vehiculos WHERE residente_id IN ({marcas}) ORDER BY id",
+        ids,
+    ).fetchall():
+        vehiculos.setdefault(v["residente_id"], []).append(
+            {k: v[k] for k in ("id", "tipo", "placa", "marca", "color", "puesto")}
+        )
+    resultado = []
+    for t in titulares:
+        h = dict(t)
+        h["personas"] = personas.get(t["id"], [])
+        h["vehiculos"] = vehiculos.get(t["id"], [])
+        # Compatibilidad con pantallas antiguas: primera placa y puesto.
+        h["placa"] = h["vehiculos"][0]["placa"] if h["vehiculos"] else ""
+        h["puesto"] = h["vehiculos"][0]["puesto"] if h["vehiculos"] else ""
+        resultado.append(h)
+    return resultado
+
+
 @app.get("/api/residentes")
 def listar_residentes(usuario=Depends(usuario_actual)):
     with conectar_db() as db:
-        res = db.execute(
-            """
-            SELECT id, nombre, documento, torre, apto, placa, puesto, foto_rostro, creado_en, conjunto_id
-            FROM residentes WHERE conjunto_id = ? ORDER BY id DESC
+        return _hogares(db, usuario["conjunto_id"])
+
+
+@app.get("/api/residentes/{residente_id}")
+def detalle_residente(residente_id: int, usuario=Depends(usuario_actual)):
+    with conectar_db() as db:
+        hogares = _hogares(db, usuario["conjunto_id"], residente_id, con_fotos=True)
+    if not hogares:
+        raise HTTPException(status_code=404, detail="Registro de residente no encontrado en este conjunto.")
+    return hogares[0]
+
+
+@app.delete("/api/residentes/{residente_id}")
+def eliminar_residente(residente_id: int, admin=Depends(solo_admin)):
+    with conectar_db() as db:
+        fila = db.execute(
+            "SELECT nombre FROM residentes WHERE id = ? AND conjunto_id = ?", (residente_id, admin["conjunto_id"])
+        ).fetchone()
+        if not fila:
+            raise HTTPException(status_code=404, detail="Registro de residente no encontrado en este conjunto.")
+        db.execute("DELETE FROM residente_personas WHERE residente_id = ?", (residente_id,))
+        db.execute("DELETE FROM residente_vehiculos WHERE residente_id = ?", (residente_id,))
+        db.execute("DELETE FROM residentes WHERE id = ?", (residente_id,))
+        registrar_movimiento(db, fila["nombre"], "Residente", "Registro del apartamento eliminado", admin["conjunto_id"])
+    return {"mensaje": "Registro eliminado"}
+
+
+@app.get("/api/vehiculos")
+def listar_vehiculos(q: Optional[str] = None, usuario=Depends(usuario_actual)):
+    filtro, params = "v.conjunto_id = ?", [usuario["conjunto_id"]]
+    buscada = normalizar_placa(q)
+    if buscada:
+        filtro += " AND v.placa LIKE ?"
+        params.append(f"%{buscada}%")
+    with conectar_db() as db:
+        filas = db.execute(
+            f"""
+            SELECT v.id, v.tipo, v.placa, v.marca, v.color, v.puesto,
+                   r.id AS residente_id, r.nombre AS residente, r.torre, r.apto, r.telefono
+            FROM residente_vehiculos v
+            JOIN residentes r ON r.id = v.residente_id
+            WHERE {filtro}
+            ORDER BY r.torre, r.apto, v.placa
             """,
-            (usuario["conjunto_id"],),
+            params,
         ).fetchall()
-        return [dict(row) for row in res]
+        return [dict(f) for f in filas]
 
 
 @app.post("/api/residentes")
@@ -543,31 +776,89 @@ def crear_residente(d: Residente, conjunto_id: Optional[int] = None, usuario=Dep
     if not nombre or not torre or not apto:
         raise HTTPException(status_code=400, detail="Nombre, torre y apartamento son obligatorios.")
 
-    documento = limpio(d.documento)
-    placa = limpio(d.placa).upper()
-    puesto = limpio(d.puesto)
-    foto = limpio(d.foto_rostro)
-    if foto and (not foto.startswith("data:image/") or len(foto) > MAX_FOTO_BYTES):
-        foto = ""  # Foto inválida o demasiado grande: se guarda el registro sin foto.
+    # Personas del hogar (se ignoran las filas vacías).
+    personas = []
+    for p in d.personas or []:
+        p_nombre = limpio(p.nombre)
+        if not p_nombre:
+            if limpio(p.documento) or limpio(p.foto_rostro):
+                raise HTTPException(status_code=400, detail="Escriba el nombre de cada persona que vive en el apartamento.")
+            continue
+        personas.append((p_nombre, limpio(p.documento), limpio(p.parentesco), foto_valida(p.foto_rostro)))
+    if len(personas) > MAX_PERSONAS_HOGAR:
+        raise HTTPException(status_code=400, detail=f"Máximo {MAX_PERSONAS_HOGAR} personas por apartamento.")
 
+    # Vehículos (formato nuevo en lista o el campo único antiguo).
+    vehiculos_in = list(d.vehiculos or [])
+    if not vehiculos_in and (limpio(d.placa) or limpio(d.puesto)):
+        vehiculos_in = [VehiculoHogar(placa=d.placa, puesto=d.puesto)]
+    vehiculos = []
+    for v in vehiculos_in:
+        tipo = limpio(v.tipo).capitalize() or "Carro"
+        if tipo not in TIPOS_VEHICULO:
+            tipo = "Otro"
+        placa = normalizar_placa(v.placa)
+        marca, color, puesto = limpio(v.marca), limpio(v.color), limpio(v.puesto)
+        if not placa and not marca and not color and not puesto:
+            continue
+        if not placa and tipo not in ("Bicicleta", "Otro"):
+            raise HTTPException(status_code=400, detail=f"Escriba la placa del vehículo ({tipo}).")
+        if placa and not (5 <= len(placa) <= 7):
+            raise HTTPException(status_code=400, detail=f"La placa {placa} no es válida. Ejemplos: ABC123 (carro) o ABC12D (moto).")
+        vehiculos.append((tipo, placa, marca, color, puesto))
+    if len(vehiculos) > MAX_VEHICULOS_HOGAR:
+        raise HTTPException(status_code=400, detail=f"Máximo {MAX_VEHICULOS_HOGAR} vehículos por apartamento.")
+    placas = [v[1] for v in vehiculos if v[1]]
+    if len(placas) != len(set(placas)):
+        raise HTTPException(status_code=400, detail="Hay una placa repetida en el formulario.")
+
+    ahora = ahora_co()
     with conectar_db() as db:
         validar_conjunto(db, conjunto_id)
+        for placa in placas:
+            dueno = db.execute(
+                """
+                SELECT r.torre, r.apto FROM residente_vehiculos v JOIN residentes r ON r.id = v.residente_id
+                WHERE v.conjunto_id = ? AND v.placa = ?
+                """,
+                (conjunto_id, placa),
+            ).fetchone()
+            if dueno:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"La placa {placa} ya está registrada en Torre {dueno['torre']}, Apto {dueno['apto']}. "
+                           "Si es un error, pida a la administración que corrija el registro.",
+                )
         cur = db.execute(
             """
-            INSERT INTO residentes(nombre, documento, torre, apto, placa, puesto, foto_rostro, creado_en, conjunto_id)
-            VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO residentes(nombre, documento, telefono, torre, apto, placa, puesto, foto_rostro, creado_en, conjunto_id)
+            VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (nombre, documento, torre, apto, placa, puesto, foto, ahora_co(), conjunto_id),
+            (nombre, limpio(d.documento), limpio(d.telefono), torre, apto,
+             vehiculos[0][1] if vehiculos else "", vehiculos[0][4] if vehiculos else "",
+             foto_valida(d.foto_rostro), ahora, conjunto_id),
         )
         nuevo_id = cur.lastrowid
-        registrar_movimiento(
-            db,
-            nombre,
-            "Residente",
-            f"Registro biométrico, placa: {placa or 'N/A'} - Parqueadero: {puesto or 'N/A'}",
-            conjunto_id,
-        )
-    return {"id": nuevo_id, "status": "ok"}
+        for p in personas:
+            db.execute(
+                """
+                INSERT INTO residente_personas(residente_id, conjunto_id, nombre, documento, parentesco, foto_rostro, creado_en)
+                VALUES(?, ?, ?, ?, ?, ?, ?)
+                """,
+                (nuevo_id, conjunto_id, *p, ahora),
+            )
+        for v in vehiculos:
+            db.execute(
+                """
+                INSERT INTO residente_vehiculos(residente_id, conjunto_id, tipo, placa, marca, color, puesto, creado_en)
+                VALUES(?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (nuevo_id, conjunto_id, *v, ahora),
+            )
+        detalle = f"Registro del apartamento Torre {torre} - Apto {apto}: {1 + len(personas)} persona(s)"
+        detalle += f", vehículos: {', '.join(placas)}" if placas else ", sin vehículos"
+        registrar_movimiento(db, nombre, "Residente", detalle, conjunto_id)
+    return {"id": nuevo_id, "status": "ok", "personas": 1 + len(personas), "vehiculos": len(vehiculos)}
 
 
 # ---------------------------------------------------------------------------
