@@ -46,7 +46,11 @@ MAX_FOTO_BYTES = 1_500_000  # 1,5 MB de texto Base64 por foto
 MAX_PERSONAS_HOGAR = 15
 MAX_VEHICULOS_HOGAR = 10
 TIPOS_VEHICULO = ("Carro", "Moto", "Bicicleta", "Otro")
-ROLES_VALIDOS = ("admin", "guarda")
+ROLES_VALIDOS = ("admin", "guarda")  # usuarios de cada conjunto
+# Acceso total: entra a TODOS los conjuntos y es el único que puede crearlos,
+# eliminarlos y cambiar sus usuarios y contraseñas.
+ROL_GENERAL = "general"
+ETIQUETA_ROL = {"general": "Acceso total", "admin": "Administrador del conjunto", "guarda": "Guarda"}
 
 if STATIC_DIR.is_dir():
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
@@ -239,9 +243,13 @@ def inicializar_db():
             )
         if not db.execute("SELECT id FROM usuarios WHERE username = 'admin'").fetchone():
             db.execute(
-                "INSERT INTO usuarios(username, password_hash, nombre_completo, rol, conjunto_id) VALUES('admin', ?, 'Administrador General', 'admin', 1)",
+                "INSERT INTO usuarios(username, password_hash, nombre_completo, rol, conjunto_id) VALUES('admin', ?, 'Acceso total SUPRENAMAR', 'general', 1)",
                 (hash_password("12345"),),
             )
+        # Versiones anteriores: el usuario "admin" principal pasa a ser el de acceso total.
+        if not db.execute("SELECT id FROM usuarios WHERE rol = ?", (ROL_GENERAL,)).fetchone():
+            db.execute("UPDATE usuarios SET rol = ? WHERE username = 'admin'", (ROL_GENERAL,))
+        asegurar_columna(db, "sesiones", "conjunto_activo", "INTEGER")
         db.execute("DELETE FROM sesiones WHERE expira_en < ?", (ahora_co(),))
 
         # Migración: la placa y el puesto que antes iban en el residente pasan a "vehículos".
@@ -378,6 +386,21 @@ class UsuarioLogin(EntradaTexto):
     password: Optional[str] = ""
 
 
+class CambioConjunto(BaseModel):
+    conjunto_id: int
+
+
+class UsuarioNuevo(EntradaTexto):
+    username: Optional[str] = ""
+    password: Optional[str] = ""
+    rol: Optional[str] = "guarda"
+    nombre: Optional[str] = ""
+
+
+class NuevaClave(EntradaTexto):
+    password: Optional[str] = ""
+
+
 class CambioPassword(EntradaTexto):
     username: Optional[str] = ""
     password_actual: Optional[str] = ""
@@ -399,13 +422,16 @@ def _buscar_usuario(token: str):
     with conectar_db() as db:
         fila = db.execute(
             """
-            SELECT u.id, u.username, u.nombre_completo, u.rol, u.conjunto_id, c.nombre AS conjunto_nombre
+            SELECT u.id, u.username, u.nombre_completo, u.rol, s.token,
+                   c.id AS conjunto_id, c.nombre AS conjunto_nombre
             FROM sesiones s
             JOIN usuarios u ON u.id = s.usuario_id
-            JOIN conjuntos c ON c.id = u.conjunto_id
+            JOIN conjuntos c ON c.id = CASE
+                WHEN u.rol = ? AND s.conjunto_activo IN (SELECT id FROM conjuntos) THEN s.conjunto_activo
+                ELSE u.conjunto_id END
             WHERE s.token = ? AND s.expira_en > ?
             """,
-            (token, ahora_co()),
+            (ROL_GENERAL, token, ahora_co()),
         ).fetchone()
         return dict(fila) if fila else None
 
@@ -422,8 +448,15 @@ def usuario_actual(authorization: Optional[str] = Header(default=None)):
 
 
 def solo_admin(usuario=Depends(usuario_actual)):
-    if usuario["rol"] != "admin":
+    """Administrador del conjunto o acceso total."""
+    if usuario["rol"] not in ("admin", ROL_GENERAL):
         raise HTTPException(status_code=403, detail="Acceso denegado: esta función es solo para administradores.")
+    return usuario
+
+
+def solo_general(usuario=Depends(usuario_actual)):
+    if usuario["rol"] != ROL_GENERAL:
+        raise HTTPException(status_code=403, detail="Acceso denegado: solo la cuenta de acceso total puede gestionar conjuntos.")
     return usuario
 
 
@@ -566,6 +599,15 @@ def sesion_actual(usuario=Depends(usuario_actual)):
     }
 
 
+@app.post("/api/sesion/conjunto")
+def cambiar_conjunto_activo(d: CambioConjunto, usuario=Depends(solo_general)):
+    """La cuenta de acceso total elige en qué conjunto trabajar."""
+    with conectar_db() as db:
+        validar_conjunto(db, d.conjunto_id)
+        db.execute("UPDATE sesiones SET conjunto_activo = ? WHERE token = ?", (d.conjunto_id, usuario["token"]))
+    return sesion_actual(_buscar_usuario(usuario["token"]))
+
+
 @app.post("/api/logout")
 def logout(authorization: Optional[str] = Header(default=None)):
     token = _token_de(authorization)
@@ -604,7 +646,7 @@ def listar_conjuntos():
 
 
 @app.post("/api/conjuntos")
-def crear_conjunto(d: ConjuntoNuevo, admin=Depends(solo_admin)):
+def crear_conjunto(d: ConjuntoNuevo, admin=Depends(solo_general)):
     nombre = limpio(d.nombre)
     username = limpio(d.username)
     password = limpio(d.password)
@@ -617,7 +659,7 @@ def crear_conjunto(d: ConjuntoNuevo, admin=Depends(solo_admin)):
     if len(password) < 4:
         raise HTTPException(status_code=400, detail="La contraseña debe tener al menos 4 caracteres.")
     if rol not in ROLES_VALIDOS:
-        raise HTTPException(status_code=400, detail="El rol debe ser 'admin' o 'guarda'.")
+        raise HTTPException(status_code=400, detail="El rol debe ser 'admin' (administrador del conjunto) o 'guarda'.")
 
     with conectar_db() as db:
         if db.execute("SELECT id FROM conjuntos WHERE nombre = ?", (nombre,)).fetchone():
@@ -638,11 +680,11 @@ def crear_conjunto(d: ConjuntoNuevo, admin=Depends(solo_admin)):
 
 
 @app.delete("/api/conjuntos/{conjunto_id}")
-def eliminar_conjunto(conjunto_id: int, admin=Depends(solo_admin)):
+def eliminar_conjunto(conjunto_id: int, admin=Depends(solo_general)):
     if conjunto_id == 1:
         raise HTTPException(status_code=400, detail="No se puede eliminar el conjunto principal del sistema.")
     if conjunto_id == admin["conjunto_id"]:
-        raise HTTPException(status_code=400, detail="No puede eliminar el conjunto con el que inició sesión.")
+        raise HTTPException(status_code=400, detail="Está trabajando en ese conjunto. Cambie a otro conjunto antes de eliminarlo.")
     with conectar_db() as db:
         validar_conjunto(db, conjunto_id)
         db.execute(
@@ -656,6 +698,88 @@ def eliminar_conjunto(conjunto_id: int, admin=Depends(solo_admin)):
             db.execute("DELETE FROM alertas_ia WHERE conjunto_id = ?", (conjunto_id,))
         db.execute("DELETE FROM conjuntos WHERE id = ?", (conjunto_id,))
     return {"mensaje": "Conjunto eliminado correctamente"}
+
+
+# ---------------------------------------------------------------------------
+# Usuarios de cada conjunto (solo acceso total)
+# ---------------------------------------------------------------------------
+def _validar_credenciales(username: str, password: str):
+    if not username or not password:
+        raise HTTPException(status_code=400, detail="El usuario y la contraseña son obligatorios.")
+    if len(username) < 3 or " " in username:
+        raise HTTPException(status_code=400, detail="El usuario debe tener al menos 3 letras y no llevar espacios.")
+    if len(password) < 4:
+        raise HTTPException(status_code=400, detail="La contraseña debe tener al menos 4 caracteres.")
+
+
+@app.get("/api/admin/conjuntos")
+def resumen_conjuntos(general=Depends(solo_general)):
+    with conectar_db() as db:
+        conjuntos = [dict(c) for c in db.execute("SELECT id, nombre, creado_en FROM conjuntos ORDER BY id").fetchall()]
+        for c in conjuntos:
+            c["usuarios"] = [
+                {**dict(u), "rol_texto": ETIQUETA_ROL.get(u["rol"], u["rol"])}
+                for u in db.execute(
+                    "SELECT id, username, nombre_completo, rol FROM usuarios WHERE conjunto_id = ? ORDER BY rol = 'general' DESC, id",
+                    (c["id"],),
+                ).fetchall()
+            ]
+            c["apartamentos"] = db.execute("SELECT COUNT(*) FROM residentes WHERE conjunto_id = ?", (c["id"],)).fetchone()[0]
+            c["vehiculos"] = db.execute("SELECT COUNT(*) FROM residente_vehiculos WHERE conjunto_id = ?", (c["id"],)).fetchone()[0]
+        return conjuntos
+
+
+@app.post("/api/conjuntos/{conjunto_id}/usuarios")
+def crear_usuario_conjunto(conjunto_id: int, d: UsuarioNuevo, general=Depends(solo_general)):
+    username, password = limpio(d.username), limpio(d.password)
+    rol = limpio(d.rol).lower() or "guarda"
+    _validar_credenciales(username, password)
+    if rol not in ROLES_VALIDOS:
+        raise HTTPException(status_code=400, detail="El rol debe ser administrador del conjunto o guarda.")
+    with conectar_db() as db:
+        validar_conjunto(db, conjunto_id)
+        if db.execute("SELECT id FROM usuarios WHERE username = ?", (username,)).fetchone():
+            raise HTTPException(status_code=400, detail="Ese nombre de usuario ya está en uso. Elija otro.")
+        nombre_conjunto = db.execute("SELECT nombre FROM conjuntos WHERE id = ?", (conjunto_id,)).fetchone()["nombre"]
+        nombre = limpio(d.nombre) or f"{'Administrador' if rol == 'admin' else 'Guarda'} {nombre_conjunto}"
+        cur = db.execute(
+            "INSERT INTO usuarios(username, password_hash, nombre_completo, rol, conjunto_id) VALUES(?, ?, ?, ?, ?)",
+            (username, hash_password(password), nombre, rol, conjunto_id),
+        )
+    return {"id": cur.lastrowid, "username": username, "rol": rol}
+
+
+@app.post("/api/usuarios/{usuario_id}/password")
+def restablecer_password(usuario_id: int, d: NuevaClave, general=Depends(solo_general)):
+    password = limpio(d.password)
+    if len(password) < 4:
+        raise HTTPException(status_code=400, detail="La contraseña debe tener al menos 4 caracteres.")
+    with conectar_db() as db:
+        u = db.execute("SELECT id, username FROM usuarios WHERE id = ?", (usuario_id,)).fetchone()
+        if not u:
+            raise HTTPException(status_code=404, detail="Usuario no encontrado.")
+        db.execute("UPDATE usuarios SET password_hash = ? WHERE id = ?", (hash_password(password), usuario_id))
+        # Por seguridad se cierran los turnos abiertos con la contraseña anterior (menos el propio).
+        db.execute("DELETE FROM sesiones WHERE usuario_id = ? AND token <> ?", (usuario_id, general["token"]))
+    return {"mensaje": f"Contraseña de {u['username']} actualizada."}
+
+
+@app.delete("/api/usuarios/{usuario_id}")
+def eliminar_usuario(usuario_id: int, general=Depends(solo_general)):
+    with conectar_db() as db:
+        u = db.execute("SELECT id, username, rol, conjunto_id FROM usuarios WHERE id = ?", (usuario_id,)).fetchone()
+        if not u:
+            raise HTTPException(status_code=404, detail="Usuario no encontrado.")
+        if u["rol"] == ROL_GENERAL:
+            raise HTTPException(status_code=400, detail="La cuenta de acceso total no se puede eliminar.")
+        otros = db.execute(
+            "SELECT COUNT(*) FROM usuarios WHERE conjunto_id = ? AND id <> ? AND rol <> ?", (u["conjunto_id"], usuario_id, ROL_GENERAL)
+        ).fetchone()[0]
+        if not otros:
+            raise HTTPException(status_code=400, detail="Cada conjunto debe tener al menos un usuario. Cree otro antes de eliminar este.")
+        db.execute("DELETE FROM sesiones WHERE usuario_id = ?", (usuario_id,))
+        db.execute("DELETE FROM usuarios WHERE id = ?", (usuario_id,))
+    return {"mensaje": f"Usuario {u['username']} eliminado."}
 
 
 # ---------------------------------------------------------------------------

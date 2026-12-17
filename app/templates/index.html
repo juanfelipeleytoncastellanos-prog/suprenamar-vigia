@@ -76,6 +76,16 @@ header { position:sticky; top:0; z-index:50; height:66px; display:flex; align-it
 .top-right { display:flex; align-items:center; gap:10px }
 .chip { display:inline-flex; align-items:center; gap:7px; padding:6px 11px; border-radius:999px; border:1px solid var(--line2); background:var(--surface); font-size:12px; color:var(--soft); white-space:nowrap }
 .chip.gold { color:var(--gold); border-color:rgba(242,193,78,.35); background:rgba(242,193,78,.08) }
+.selector-conjunto { width:auto; max-width:240px; padding:0 22px 0 0; border:none; background-color:transparent; background-position:right 2px center; color:var(--gold); font-size:12px; font-weight:600; cursor:pointer; box-shadow:none !important }
+.selector-conjunto option { color:var(--text); background:var(--surface) }
+#btnMiCuenta { cursor:pointer; border-radius:12px; padding:3px 8px 3px 6px } #btnMiCuenta:hover { background:var(--surface2) }
+.conjs { display:grid; gap:14px }
+.conj { border:1px solid var(--line); border-radius:14px; background:var(--bg2); overflow:hidden }
+.conj-head { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; padding:14px 16px; border-bottom:1px solid var(--line) }
+.conj-head small { display:block; color:var(--muted); font-size:12px; margin-top:3px }
+.conj-acciones { display:flex; gap:8px; flex-wrap:wrap }
+.conj table td, .conj table th { padding-top:9px; padding-bottom:9px }
+.accesos { display:grid; gap:14px } .accesos p { margin:6px 0 0; color:var(--soft); font-size:13px }
 .clock { font-family:var(--mono); font-size:12px }
 .user { display:flex; align-items:center; gap:9px; padding-left:6px }
 .avatar { width:34px; height:34px; border-radius:50%; display:grid; place-items:center; font-weight:700; font-size:13px; color:#fff; background:linear-gradient(135deg, var(--accent2), #6d5dfc); flex:none }
@@ -344,8 +354,8 @@ select { appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns=
   <div class="crumb">SUPRENAMAR &nbsp;/&nbsp; <strong id="crumb">Panel principal</strong></div>
   <div class="top-right">
     <span class="chip clock" id="reloj">--:--:--</span>
-    <span class="chip gold"><svg class="i" style="width:14px;height:14px"><use href="#i-building"/></svg><span id="conjuntoLabel">Cargando...</span></span>
-    <div class="user">
+    <span class="chip gold"><svg class="i" style="width:14px;height:14px"><use href="#i-building"/></svg><span id="conjuntoLabel">Cargando...</span><select id="selectorConjunto" class="selector-conjunto" title="Cambiar de conjunto" style="display:none"></select></span>
+    <div class="user" id="btnMiCuenta" title="Cambiar mi contraseña">
       <div class="avatar" id="avatar">OP</div>
       <div class="user-txt"><b id="guardName">Operador</b><small id="rolLabel">—</small></div>
     </div>
@@ -486,9 +496,9 @@ select { appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns=
   </div>
 </section>
 
-<!-- CONJUNTOS (SOLO ADMIN) -->
+<!-- CONJUNTOS (SOLO ACCESO TOTAL) -->
 <section class="view" id="conjuntos">
-  <div class="heading"><div><h1>Gestión de conjuntos</h1><div class="sub">Cree conjuntos con su propio usuario y contraseña, o elimínelos de forma segura.</div></div></div>
+  <div class="heading"><div><h1>Gestión de conjuntos</h1><div class="sub">Solo la cuenta de acceso total entra aquí. Cada conjunto tiene sus propios usuarios y contraseñas, y solo ve su información.</div></div></div>
   <div class="split" style="margin-bottom:18px">
     <div class="panel">
       <div class="panelhead"><div class="ttl"><svg class="i"><use href="#i-plus"/></svg><h2>Registrar nuevo conjunto</h2></div></div>
@@ -496,12 +506,12 @@ select { appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns=
         <form id="fConjunto">
           <div class="formgrid">
             <div class="field full"><label>Nombre del conjunto residencial</label><input name="nombre" placeholder="Ej: Conjunto Reservas del Bosque" required></div>
-            <div class="field"><label>Usuario de acceso</label><input name="username" placeholder="Ej: admin_bosque" autocomplete="off" required></div>
+            <div class="field"><label>Usuario del conjunto</label><input name="username" placeholder="Ej: bosque" autocomplete="off" required></div>
             <div class="field"><label>Contraseña</label><input type="password" name="password" placeholder="Mínimo 4 caracteres" autocomplete="new-password" required></div>
-            <div class="field full"><label>Rol del usuario</label>
+            <div class="field full"><label>Tipo de usuario</label>
               <select name="rol">
-                <option value="admin">Administrador — control total</option>
-                <option value="guarda">Guarda — solo operación y cámaras</option>
+                <option value="admin">Administrador del conjunto — puede borrar registros de su conjunto</option>
+                <option value="guarda">Guarda — opera la portería de su conjunto</option>
               </select>
             </div>
           </div>
@@ -510,23 +520,17 @@ select { appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns=
       </div>
     </div>
     <div class="panel">
-      <div class="panelhead"><div class="ttl"><svg class="i"><use href="#i-key"/></svg><h2>Cambiar contraseña</h2></div></div>
-      <div class="body">
-        <form id="fPassChange">
-          <div class="formgrid" style="grid-template-columns:1fr">
-            <div class="field"><label>Usuario</label><input id="cUser" placeholder="Ej: admin" autocomplete="username" required></div>
-            <div class="field"><label>Contraseña actual</label><input type="password" id="cActual" autocomplete="current-password" required></div>
-            <div class="field"><label>Nueva contraseña</label><input type="password" id="cNueva" autocomplete="new-password" required></div>
-          </div>
-          <div class="form-actions"><button class="btn primary block"><svg class="i"><use href="#i-key"/></svg>Actualizar contraseña</button></div>
-        </form>
+      <div class="panelhead"><div class="ttl"><svg class="i"><use href="#i-shield"/></svg><h2>Cómo funcionan los accesos</h2></div></div>
+      <div class="body accesos">
+        <div><span class="badge" style="--c:#f2c14e">Acceso total</span><p>Ve y administra todos los conjuntos. Cambia de conjunto con el selector de arriba. Crea, elimina y cambia contraseñas.</p></div>
+        <div><span class="badge" style="--c:#3ba7ff">Administrador del conjunto</span><p>Solo ve su conjunto. Puede borrar registros de residentes de su conjunto.</p></div>
+        <div><span class="badge" style="--c:#34d399">Guarda</span><p>Solo ve su conjunto. Registra residentes, visitantes y domicilios, y ve las cámaras.</p></div>
       </div>
     </div>
   </div>
   <div class="panel">
-    <div class="panelhead"><div class="ttl"><svg class="i"><use href="#i-building"/></svg><h2>Conjuntos registrados</h2></div></div>
-    <div class="table-wrap"><table><thead><tr><th style="width:80px">ID</th><th>Nombre del conjunto</th><th style="text-align:right">Acción</th></tr></thead>
-    <tbody id="tablaConjuntos"><tr><td colspan="3" class="empty">Cargando conjuntos...</td></tr></tbody></table></div>
+    <div class="panelhead"><div class="ttl"><svg class="i"><use href="#i-building"/></svg><div><h2>Conjuntos registrados</h2><small id="resumenConjuntos">—</small></div></div></div>
+    <div class="body"><div class="conjs" id="listaConjuntos"><div class="empty">Cargando conjuntos...</div></div></div>
   </div>
 </section>
 
@@ -658,6 +662,7 @@ function mostrarLogin(mensaje) {
     usernameActual = '';
     mostrarNuevoRegistro(false);
     document.getElementById('navConjuntosBtn').style.display = 'none';
+    document.getElementById('selectorConjunto').style.display = 'none';
     document.getElementById('loginScreen').style.display = 'flex';
     document.getElementById('lPass').value = '';
     go('inicio', true);
@@ -675,42 +680,130 @@ function actualizarReloj() {
 setInterval(actualizarReloj, 1000);
 actualizarReloj();
 
-// ===================== GESTIÓN DE CONJUNTOS (SOLO ADMIN) =====================
+// ===================== GESTIÓN DE CONJUNTOS (SOLO ACCESO TOTAL) =====================
+const esGeneral = () => rolUsuarioActual === 'general';
+const TEXTO_ROL = { general: 'Acceso total', admin: 'Administrador del conjunto', guarda: 'Guarda' };
+const COLOR_ROL = { general: '#f2c14e', admin: '#3ba7ff', guarda: '#34d399' };
+
+// Ventana con campos para escribir datos. Devuelve un objeto o null si se cancela.
+function formularioModal({ titulo, mensaje = '', campos, boton = 'Guardar' }) {
+    return new Promise(resolve => {
+        const fondo = document.createElement('div');
+        fondo.className = 'modal-bg';
+        fondo.innerHTML = `
+          <form class="modal" role="dialog" aria-modal="true">
+            <h3>${esc(titulo)}</h3>
+            ${mensaje ? `<p>${esc(mensaje)}</p>` : ''}
+            ${campos.map(c => `<div class="field" style="margin-top:14px"><label>${esc(c.etiqueta)}</label>${c.opciones
+                ? `<select name="${c.nombre}">${c.opciones.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select>`
+                : `<input name="${c.nombre}" type="${c.tipo || 'text'}" autocomplete="${c.tipo === 'password' ? 'new-password' : 'off'}" placeholder="${esc(c.placeholder || '')}" required style="margin-top:0">`}</div>`).join('')}
+            <div class="acciones">
+              <button type="button" class="btn" data-cancelar>Cancelar</button>
+              <button type="submit" class="btn primary">${esc(boton)}</button>
+            </div>
+          </form>`;
+        document.body.appendChild(fondo);
+        const form = fondo.querySelector('form');
+        const terminar = valor => { document.removeEventListener('keydown', alEscape); fondo.remove(); resolve(valor); };
+        const alEscape = e => { if (e.key === 'Escape') terminar(null); };
+        document.addEventListener('keydown', alEscape);
+        fondo.addEventListener('click', e => { if (e.target === fondo || e.target.closest('[data-cancelar]')) terminar(null); });
+        form.onsubmit = e => { e.preventDefault(); terminar(datosFormulario(form)); };
+        setTimeout(() => form.querySelector('input, select')?.focus(), 50);
+    });
+}
+
 async function cargarTablaConjuntosAdmin() {
-    const tbody = document.getElementById('tablaConjuntos');
-    if (!tbody || rolUsuarioActual !== 'admin') return;
+    const cont = document.getElementById('listaConjuntos');
+    if (!cont || !esGeneral()) return;
     try {
-        const conjuntos = await api('/api/conjuntos');
-        tbody.innerHTML = conjuntos.length ? conjuntos.map(c => {
-            let accion;
-            if (c.id === 1) {
-                accion = '<span class="badge" style="--c:#f2c14e">Principal · protegido</span>';
-            } else if (c.id === conjuntoActualId) {
-                accion = '<span class="badge" style="--c:#3ba7ff">Sesión actual</span>';
-            } else {
-                accion = `<button type="button" class="btn btn-eliminar" data-eliminar-id="${c.id}" data-eliminar-nombre="${esc(c.nombre)}"><svg class="i" style="width:14px;height:14px"><use href="#i-trash"/></svg>Eliminar</button>`;
-            }
-            return `<tr><td class="mono">#${c.id}</td><td><b>${esc(c.nombre)}</b></td><td style="text-align:right">${accion}</td></tr>`;
-        }).join('') : '<tr><td colspan="3" class="empty">No hay conjuntos registrados.</td></tr>';
+        const conjuntos = await api('/api/admin/conjuntos');
+        document.getElementById('resumenConjuntos').textContent = `${conjuntos.length} ${conjuntos.length === 1 ? 'conjunto' : 'conjuntos'}`;
+        llenarSelectorConjunto(conjuntos);
+        cont.innerHTML = conjuntos.length ? conjuntos.map(c => {
+            const etiquetas = [
+                c.id === 1 ? '<span class="badge" style="--c:#f2c14e">Principal · protegido</span>' : '',
+                c.id === conjuntoActualId ? '<span class="badge" style="--c:#3ba7ff">Trabajando aquí</span>' : ''
+            ].join('');
+            const usuarios = c.usuarios.length ? c.usuarios.map(u => `<tr>
+                <td><b>${esc(u.username)}</b><small style="display:block;color:var(--muted)">${esc(u.nombre_completo)}</small></td>
+                <td><span class="badge" style="--c:${COLOR_ROL[u.rol] || '#8597b2'}">${esc(TEXTO_ROL[u.rol] || u.rol)}</span></td>
+                <td style="text-align:right;white-space:nowrap">
+                  <button type="button" class="btn" data-accion="clave" data-id="${u.id}" data-nombre="${esc(u.username)}"><svg class="i" style="width:14px;height:14px"><use href="#i-key"/></svg>Cambiar contraseña</button>
+                  ${u.rol === 'general' ? '' : `<button type="button" class="btn btn-eliminar" data-accion="borrar-usuario" data-id="${u.id}" data-nombre="${esc(u.username)}">Quitar</button>`}
+                </td></tr>`).join('')
+                : '<tr><td colspan="3" class="empty">Sin usuarios</td></tr>';
+            return `<div class="conj">
+              <div class="conj-head">
+                <div><b>${esc(c.nombre)}</b> <span class="mono" style="color:var(--muted)">#${c.id}</span> ${etiquetas}
+                  <small>${c.apartamentos} ${c.apartamentos === 1 ? 'apartamento' : 'apartamentos'} · ${c.vehiculos} ${c.vehiculos === 1 ? 'vehículo' : 'vehículos'}</small></div>
+                <div class="conj-acciones">
+                  ${c.id === conjuntoActualId ? '' : `<button type="button" class="btn primary" data-accion="entrar" data-id="${c.id}" data-nombre="${esc(c.nombre)}">Entrar</button>`}
+                  <button type="button" class="btn" data-accion="nuevo-usuario" data-id="${c.id}" data-nombre="${esc(c.nombre)}"><svg class="i" style="width:14px;height:14px"><use href="#i-plus"/></svg>Agregar usuario</button>
+                  ${c.id === 1 ? '' : `<button type="button" class="btn btn-eliminar" data-accion="borrar-conjunto" data-id="${c.id}" data-nombre="${esc(c.nombre)}"><svg class="i" style="width:14px;height:14px"><use href="#i-trash"/></svg>Eliminar</button>`}
+                </div>
+              </div>
+              <div class="table-wrap"><table><thead><tr><th>Usuario</th><th>Tipo</th><th></th></tr></thead><tbody>${usuarios}</tbody></table></div>
+            </div>`;
+        }).join('') : '<div class="empty">No hay conjuntos registrados.</div>';
     } catch (e) {
-        tbody.innerHTML = `<tr><td colspan="3" class="empty">No se pudieron cargar los conjuntos: ${esc(e.message)}</td></tr>`;
+        cont.innerHTML = `<div class="empty">No se pudieron cargar los conjuntos: ${esc(e.message)}</div>`;
     }
 }
 
-document.getElementById('tablaConjuntos').addEventListener('click', e => {
-    const boton = e.target.closest('[data-eliminar-id]');
-    if (!boton) return;
-    eliminarConjunto(Number(boton.dataset.eliminarId), boton.dataset.eliminarNombre);
+document.getElementById('listaConjuntos').addEventListener('click', async e => {
+    const b = e.target.closest('[data-accion]');
+    if (!b) return;
+    const id = Number(b.dataset.id), nombre = b.dataset.nombre;
+    try {
+        if (b.dataset.accion === 'entrar') return cambiarConjunto(id);
+        if (b.dataset.accion === 'borrar-conjunto') return eliminarConjunto(id, nombre);
+        if (b.dataset.accion === 'nuevo-usuario') {
+            const d = await formularioModal({
+                titulo: `Nuevo usuario para ${nombre}`,
+                mensaje: 'Este usuario solo podrá ver y operar este conjunto.',
+                campos: [
+                    { nombre: 'username', etiqueta: 'Usuario', placeholder: 'Ej: guarda_noche' },
+                    { nombre: 'password', etiqueta: 'Contraseña', tipo: 'password', placeholder: 'Mínimo 4 caracteres' },
+                    { nombre: 'rol', etiqueta: 'Tipo de usuario', opciones: [['guarda', 'Guarda'], ['admin', 'Administrador del conjunto']] }
+                ],
+                boton: 'Crear usuario'
+            });
+            if (!d) return;
+            await api(`/api/conjuntos/${id}/usuarios`, { method: 'POST', body: JSON.stringify(d) });
+            notificar(`Usuario "${d.username}" creado para ${nombre}.`);
+        }
+        if (b.dataset.accion === 'clave') {
+            const d = await formularioModal({
+                titulo: `Nueva contraseña para ${nombre}`,
+                mensaje: 'Si ese usuario tiene un turno abierto, tendrá que entrar de nuevo con la contraseña nueva.',
+                campos: [{ nombre: 'password', etiqueta: 'Contraseña nueva', tipo: 'password', placeholder: 'Mínimo 4 caracteres' }],
+                boton: 'Cambiar contraseña'
+            });
+            if (!d) return;
+            const r = await api(`/api/usuarios/${id}/password`, { method: 'POST', body: JSON.stringify(d) });
+            notificar(r.mensaje);
+        }
+        if (b.dataset.accion === 'borrar-usuario') {
+            const ok = await confirmar({ titulo: `Quitar usuario "${nombre}"`, mensaje: 'Ese usuario ya no podrá entrar a Vigía. Los registros del conjunto no se borran.', boton: 'Quitar usuario', peligro: true });
+            if (!ok) return;
+            const r = await api(`/api/usuarios/${id}`, { method: 'DELETE' });
+            notificar(r.mensaje);
+        }
+        cargarTablaConjuntosAdmin();
+    } catch (err) {
+        notificar(err.message, 'error');
+    }
 });
 
 async function eliminarConjunto(id, nombre) {
-    if (rolUsuarioActual !== 'admin') {
-        notificar('Acceso denegado: solo un administrador puede eliminar conjuntos.', 'error');
+    if (!esGeneral()) {
+        notificar('Acceso denegado: solo la cuenta de acceso total puede eliminar conjuntos.', 'error');
         return;
     }
     const ok = await confirmar({
         titulo: `Eliminar "${nombre}"`,
-        mensaje: 'Se borrarán TODOS sus datos: residentes, visitantes, domicilios, movimientos y usuarios.\nEsta acción no se puede deshacer.\n\nPara confirmar, escriba ELIMINAR:',
+        mensaje: 'Se borrarán TODOS sus datos: residentes, personas, vehículos, visitantes, domicilios, movimientos y usuarios.\nEsta acción no se puede deshacer.\n\nPara confirmar, escriba ELIMINAR:',
         boton: 'Eliminar definitivamente',
         peligro: true,
         escribir: 'ELIMINAR'
@@ -724,6 +817,45 @@ async function eliminarConjunto(id, nombre) {
         notificar(err.message, 'error');
     }
 }
+
+// Selector de conjunto (solo acceso total).
+function llenarSelectorConjunto(conjuntos) {
+    const sel = document.getElementById('selectorConjunto');
+    sel.innerHTML = conjuntos.map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('');
+    sel.value = String(conjuntoActualId);
+}
+
+async function cambiarConjunto(id) {
+    try {
+        const data = await api('/api/sesion/conjunto', { method: 'POST', body: JSON.stringify({ conjunto_id: id }) });
+        const vista = document.querySelector('.view.active')?.id || 'inicio';
+        aplicarSesion(data, vista);
+        notificar(`Ahora está trabajando en: ${data.conjunto_nombre}.`, 'info');
+    } catch (err) {
+        notificar(err.message, 'error');
+        document.getElementById('selectorConjunto').value = String(conjuntoActualId);
+    }
+}
+document.getElementById('selectorConjunto').addEventListener('change', e => cambiarConjunto(Number(e.target.value)));
+
+// Cambiar la propia contraseña (cualquier usuario): clic en el nombre de arriba.
+document.getElementById('btnMiCuenta').addEventListener('click', async () => {
+    if (!tokenSesion) return;
+    const d = await formularioModal({
+        titulo: 'Cambiar mi contraseña',
+        mensaje: `Usuario: ${usernameActual}`,
+        campos: [
+            { nombre: 'password_actual', etiqueta: 'Contraseña actual', tipo: 'password' },
+            { nombre: 'password_nueva', etiqueta: 'Contraseña nueva', tipo: 'password', placeholder: 'Mínimo 4 caracteres' }
+        ],
+        boton: 'Cambiar contraseña'
+    });
+    if (!d) return;
+    try {
+        await api('/api/cambiar-password', { method: 'POST', body: JSON.stringify({ username: usernameActual, ...d }) });
+        notificar('Contraseña actualizada correctamente.');
+    } catch (err) { notificar(err.message, 'error'); }
+});
 
 // ===================== LOGIN DIRECTO =====================
 document.getElementById('fLogin').onsubmit = async (e) => {
@@ -753,7 +885,7 @@ document.getElementById('fLogin').onsubmit = async (e) => {
 };
 
 // Muestra el sistema con los datos del usuario (al iniciar turno o al reabrir la app).
-function aplicarSesion(data) {
+function aplicarSesion(data, vista = 'inicio') {
     conjuntoActualId = data.conjunto_id;
     rolUsuarioActual = data.rol;
     usernameActual = data.username || '';
@@ -761,19 +893,20 @@ function aplicarSesion(data) {
     document.getElementById('loginScreen').style.display = 'none';
     document.getElementById('lPass').value = '';
     document.getElementById('guardName').textContent = data.nombre || usernameActual;
-    document.getElementById('rolLabel').textContent = rolUsuarioActual === 'admin' ? 'Administrador' : 'Guarda';
+    document.getElementById('rolLabel').textContent = TEXTO_ROL[rolUsuarioActual] || rolUsuarioActual;
     document.getElementById('avatar').textContent = iniciales(data.nombre || usernameActual);
     document.getElementById('conjuntoLabel').textContent = data.conjunto_nombre || '';
-    document.getElementById('cUser').value = usernameActual;
     document.getElementById('enlacePortal').textContent = enlacePortal();
 
-    // Control de roles: solo "admin" ve la gestión de conjuntos.
-    document.getElementById('navConjuntosBtn').style.display = rolUsuarioActual === 'admin' ? 'flex' : 'none';
+    // Control de roles: solo la cuenta de acceso total gestiona conjuntos y cambia de conjunto.
+    document.getElementById('navConjuntosBtn').style.display = esGeneral() ? 'flex' : 'none';
+    document.getElementById('selectorConjunto').style.display = esGeneral() ? 'inline-block' : 'none';
+    document.getElementById('conjuntoLabel').style.display = esGeneral() ? 'none' : 'inline';
 
-    go('inicio');
+    go(esGeneral() || vista !== 'conjuntos' ? vista : 'inicio');
     inicializarCamaras();
     recargar();
-    if (rolUsuarioActual === 'admin') cargarTablaConjuntosAdmin();
+    if (esGeneral()) cargarTablaConjuntosAdmin();
 }
 
 // El turno queda abierto aunque se cierre la app o se apague el PC:
@@ -1151,8 +1284,8 @@ setInterval(simularAnalitica, 4500);
 
 // ===================== NAVEGACIÓN =====================
 function go(id, forzar = false) {
-    if (!forzar && id === 'conjuntos' && rolUsuarioActual !== 'admin') {
-        notificar("Acceso denegado: esta cuenta tiene rol de Guarda y no puede gestionar conjuntos.", 'error');
+    if (!forzar && id === 'conjuntos' && !esGeneral()) {
+        notificar("Acceso denegado: solo la cuenta de acceso total puede gestionar conjuntos.", 'error');
         return;
     }
     const vista = document.getElementById(id);
@@ -1276,7 +1409,7 @@ async function abrirHogar(id) {
         <div class="det-grid">${personas.join('')}</div>
         <div class="det-titulo">Vehículos (${(h.vehiculos || []).length})</div>
         ${vehiculos}
-        ${rolUsuarioActual === 'admin' ? `<div class="acciones"><button type="button" class="btn btn-eliminar" data-borrar-hogar>
+        ${rolUsuarioActual === 'admin' || esGeneral() ? `<div class="acciones"><button type="button" class="btn btn-eliminar" data-borrar-hogar>
             <svg class="i" style="width:14px;height:14px"><use href="#i-trash"/></svg>Eliminar registro del apartamento</button></div>` : ''}
       </div>`;
     document.body.appendChild(fondo);
@@ -1416,35 +1549,19 @@ document.getElementById("fDom").onsubmit = e => {
 document.getElementById("fConjunto").onsubmit = e => {
     e.preventDefault();
     const form = e.target;
-    if (rolUsuarioActual !== 'admin') {
-        notificar('Acceso denegado: solo un administrador puede crear conjuntos.', 'error');
+    if (!esGeneral()) {
+        notificar('Acceso denegado: solo la cuenta de acceso total puede crear conjuntos.', 'error');
         return;
     }
     enviarFormulario(form, async () => {
         const resData = await api('/api/conjuntos', { method: 'POST', body: JSON.stringify(datosFormulario(form)) });
         form.reset();
         await cargarTablaConjuntosAdmin();
-        const rolTxt = resData.rol === 'admin' ? 'Administrador' : 'Guarda';
+        const rolTxt = TEXTO_ROL[resData.rol] || resData.rol;
         notificar(`Conjunto "${resData.nombre}" creado.\nUsuario: ${resData.username} · Rol: ${rolTxt}`);
     });
 };
 
-document.getElementById("fPassChange").onsubmit = e => {
-    e.preventDefault();
-    const form = e.target;
-    const username = document.getElementById('cUser').value.trim();
-    const password_actual = document.getElementById('cActual').value;
-    const password_nueva = document.getElementById('cNueva').value;
-    enviarFormulario(form, async () => {
-        await api('/api/cambiar-password', {
-            method: 'POST',
-            body: JSON.stringify({ username, password_actual, password_nueva })
-        });
-        form.reset();
-        document.getElementById('cUser').value = usernameActual;
-        notificar("Contraseña actualizada correctamente.");
-    });
-};
 
 restaurarSesion();
 </script>
