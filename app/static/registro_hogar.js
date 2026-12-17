@@ -139,9 +139,21 @@
                 estado.textContent = '';
                 capturar.disabled = false;
             })
-            .catch(() => {
-                estado.textContent = 'No se pudo activar la cámara. Revise el permiso de cámara o use «Subir foto».';
-                avisar('No se pudo activar la cámara. Puede usar «Subir foto».', 'aviso');
+            .catch(err => {
+                // Mensaje claro según la causa, para que el usuario sepa qué revisar.
+                const causas = {
+                    NotFoundError: 'No se encontró ninguna cámara. Conecte la cámara USB (o revise que esté bien conectada) y vuelva a intentar.',
+                    DevicesNotFoundError: 'No se encontró ninguna cámara. Conecte la cámara USB y vuelva a intentar.',
+                    NotReadableError: 'La cámara está ocupada por otro programa (WhatsApp, Zoom, Teams, la app Cámara...). Ciérrelo y vuelva a intentar.',
+                    TrackStartError: 'La cámara está ocupada por otro programa. Ciérrelo y vuelva a intentar.',
+                    NotAllowedError: 'El permiso de cámara está bloqueado. En el navegador, toque el candado junto a la dirección y permita la cámara. En Windows: Configuración → Privacidad y seguridad → Cámara.',
+                    PermissionDeniedError: 'El permiso de cámara está bloqueado. Permita la cámara en el navegador o en Windows.',
+                    OverconstrainedError: 'La cámara no es compatible con la resolución pedida. Use «Subir foto».',
+                    SecurityError: 'Este equipo no permite usar la cámara en esta página. Use «Subir foto».'
+                };
+                const texto = causas[err && err.name] || 'No se pudo activar la cámara. Revise que esté conectada y con permiso, o use «Subir foto».';
+                estado.textContent = texto;
+                avisar(texto, 'aviso');
             });
     }
 

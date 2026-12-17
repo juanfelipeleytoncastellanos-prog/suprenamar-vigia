@@ -507,7 +507,8 @@ def info_descarga():
 
 @app.post("/api/descarga")
 def descargar_app(d: CredencialesDescarga):
-    usuario_ok = hmac.compare_digest(limpio(d.usuario), DESCARGA_USUARIO)
+    # El usuario no distingue mayúsculas (los celulares suelen poner la primera en mayúscula).
+    usuario_ok = hmac.compare_digest(limpio(d.usuario).lower(), DESCARGA_USUARIO.strip().lower())
     clave_ok = hmac.compare_digest(limpio(d.clave), DESCARGA_CLAVE)
     if not (usuario_ok and clave_ok):
         time.sleep(1.5)  # Frena intentos repetidos de adivinar la clave.

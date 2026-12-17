@@ -109,8 +109,9 @@ footer { margin-top:20px; color:#56677f; font-size:12px }
       <h2>Descargar la aplicación</h2>
       <div class="sub">Acceso exclusivo para personal autorizado de SUPRENAMAR. Ingrese el usuario y la contraseña de descargas.</div>
       <form id="fDescarga">
-        <div><label for="dUsuario">Usuario de descargas</label><input id="dUsuario" autocomplete="username" required></div>
-        <div><label for="dClave">Contraseña</label><input id="dClave" type="password" autocomplete="current-password" required></div>
+        <div><label for="dUsuario">Usuario de descargas</label><input id="dUsuario" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></div>
+        <div><label for="dClave">Contraseña</label><input id="dClave" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+          <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:400;cursor:pointer"><input type="checkbox" id="verClave" style="width:auto;margin:0"> Mostrar contraseña</label></div>
         <div class="error" id="error"></div>
         <button type="submit" class="btn" id="btnDescargar"><svg class="i"><use href="#i-down"/></svg>Descargar Vigía IA</button>
       </form>
@@ -187,6 +188,9 @@ document.getElementById('btnOtraVez').onclick = () => {
     document.getElementById('zonaPasos').style.display = 'none';
     document.getElementById('zonaForm').style.display = 'block';
 };
+document.getElementById('verClave').addEventListener('change', e => {
+    document.getElementById('dClave').type = e.target.checked ? 'text' : 'password';
+});
 </script>
 </body>
 </html>
