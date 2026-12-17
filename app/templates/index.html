@@ -7,7 +7,7 @@
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#060b14">
 <link rel="icon" href="/static/logo.png">
-<link rel="stylesheet" href="/static/registro_hogar.css?v=3">
+<link rel="stylesheet" href="/static/registro_hogar.css?v=4">
 <link rel="apple-touch-icon" href="/static/logo.png">
 <style>
 :root {
@@ -266,6 +266,46 @@ select { appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns=
   .clock, .user-txt small { display:none }
 }
 @media (max-width: 520px) { .kpis { grid-template-columns:1fr 1fr } .kpi { padding:13px } .kpi svg { display:none } #camsAll, .cameras { grid-template-columns:1fr } }
+/* Fotos en visitantes y domiciliarios */
+.form-con-foto { display:grid; grid-template-columns:1fr 150px; gap:18px; align-items:start }
+.form-con-foto > div:last-child > label { display:block; font-size:12px; font-weight:600; color:var(--soft); margin-bottom:6px; text-align:center }
+.rh-foto-sola .rh-foto { display:grid; gap:8px; justify-items:center }
+.rh-foto-sola .rh-marco { width:120px; height:120px }
+.rh-foto-sola .rh-btn { width:100% }
+.persona-celda { display:flex; align-items:center; gap:10px }
+.mini-foto { width:38px; height:38px; border-radius:10px; object-fit:cover; flex:none; border:1px solid var(--line2); cursor:zoom-in }
+.mini-foto.ini { display:grid; place-items:center; font-size:12px; font-weight:700; color:var(--soft); background:var(--surface3); cursor:default }
+.visor-foto { position:fixed; inset:0; z-index:300; display:grid; place-items:center; background:rgba(3,8,16,.82); padding:20px; cursor:zoom-out }
+.visor-foto figure { margin:0; display:grid; gap:10px; justify-items:center }
+.visor-foto img { max-width:min(640px,92vw); max-height:75vh; border-radius:14px; border:1px solid var(--line2) }
+.visor-foto figcaption { color:var(--soft); font-size:13px }
+/* IA: búsqueda por color */
+.interruptor { display:inline-flex; align-items:center; gap:10px; cursor:pointer; font-size:13px }
+.interruptor input { display:none }
+.interruptor span { width:42px; height:24px; border-radius:999px; background:var(--surface3); border:1px solid var(--line2); position:relative; transition:background .15s }
+.interruptor span::after { content:""; position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%; background:var(--soft); transition:transform .15s, background .15s }
+.interruptor input:checked + span { background:rgba(52,211,153,.25); border-color:rgba(52,211,153,.6) }
+.interruptor input:checked + span::after { transform:translateX(18px); background:#34d399 }
+.interruptor input:disabled + span { opacity:.5 }
+.seguimiento { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:14px; padding:10px 12px; border-radius:10px; background:var(--bg2); border:1px dashed var(--line2); font-size:13px; color:var(--muted) }
+.seguimiento.activo { border-style:solid; border-color:rgba(255,138,31,.45); background:rgba(255,138,31,.07); color:var(--text, #e6edf7) }
+.seguimiento .badge { font-size:12px }
+.colores { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px }
+.color-op { display:inline-flex; align-items:center; gap:8px; padding:8px 13px; border-radius:999px; border:1px solid var(--line2); background:var(--bg2); cursor:pointer; font-size:13px; user-select:none }
+.color-op input { display:none }
+.color-op .punto { width:14px; height:14px; border-radius:50%; background:var(--c); box-shadow:0 0 0 2px rgba(255,255,255,.08) }
+.color-op.sel { border-color:var(--c); background:color-mix(in srgb, var(--c) 16%, transparent); font-weight:600 }
+.ia-fila { display:flex; flex-wrap:wrap; align-items:flex-end; gap:12px }
+.ia-fila .field { margin:0 }
+.det-titulo { margin:18px 0 10px; font-size:12px; font-weight:700; letter-spacing:.6px; text-transform:uppercase; color:var(--muted) }
+.detecciones { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:10px }
+.detecciones .empty { grid-column:1 / -1 }
+.deteccion { display:grid; gap:8px; padding:8px; border-radius:12px; background:var(--bg2); border:1px solid var(--line) }
+.deteccion img, .deteccion .sin { width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:8px; cursor:zoom-in; background:var(--surface3) }
+.deteccion div { display:grid; gap:4px; justify-items:start; font-size:13px }
+.camera.ia-hit { outline:3px solid var(--ia); outline-offset:-3px }
+.camera.ia-hit::after { content:"IA · " attr(data-ia-color); position:absolute; left:12px; bottom:40px; z-index:3; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:700; color:#0b1220; background:var(--ia) }
+@media (max-width: 700px) { .form-con-foto { grid-template-columns:1fr } }
 </style>
 </head>
 <body>
@@ -410,7 +450,29 @@ select { appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns=
     </div>
   </div>
   <div class="cam-aviso" id="camAviso" style="display:none"></div>
-  <div class="panel"><div class="body"><div class="cameras" id="camsAll"></div></div></div>
+  <div class="panel" style="margin-bottom:18px"><div class="body"><div class="cameras" id="camsAll"></div></div></div>
+  <div class="panel ia-color" id="panelBusquedaColor">
+    <div class="panelhead">
+      <div class="ttl"><svg class="i"><use href="#i-cpu"/></svg><div><h2>IA · Seguimiento de domiciliarios</h2><small id="estadoBusqueda">Sigue en las cámaras a los domiciliarios autorizados, por el color de su chaqueta o maleta.</small></div></div>
+      <label class="interruptor"><input type="checkbox" id="busquedaActiva"><span></span><b id="textoActiva">Apagada</b></label>
+    </div>
+    <div class="body">
+      <div class="seguimiento" id="seguimientoActivo"></div>
+      <div class="colores" id="coloresBusqueda"></div>
+      <div class="ia-fila">
+        <div class="field" style="max-width:260px"><label>Sensibilidad</label>
+          <select id="sensibilidadBusqueda">
+            <option value="1">Baja — solo manchas grandes de color</option>
+            <option value="2">Media (recomendada)</option>
+            <option value="3">Alta — detecta también a lo lejos</option>
+          </select></div>
+        <button class="btn primary" type="button" id="btnGuardarBusqueda"><svg class="i"><use href="#i-check"/></svg>Guardar</button>
+        <small class="none" id="notaBusqueda"></small>
+      </div>
+      <div class="det-titulo">Últimas detecciones</div>
+      <div class="detecciones" id="listaDetecciones"><div class="empty">Sin detecciones todavía.</div></div>
+    </div>
+  </div>
 </section>
 
 <!-- RESIDENTES -->
@@ -460,39 +522,55 @@ select { appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns=
 
 <!-- VISITANTES -->
 <section class="view" id="visitantes">
-  <div class="heading"><div><h1>Acceso de visitantes</h1><div class="sub">Autorice el ingreso peatonal o vehicular a nombre de un residente.</div></div></div>
-  <div class="panel" style="max-width:860px">
+  <div class="heading"><div><h1>Acceso de visitantes</h1><div class="sub">Autorice el ingreso peatonal o vehicular a nombre de un residente, con foto del visitante.</div></div></div>
+  <div class="panel" style="margin-bottom:18px">
     <div class="panelhead"><div class="ttl"><svg class="i"><use href="#i-door"/></svg><h2>Autorizar entrada</h2></div></div>
     <div class="body">
       <form id="fVis">
-        <div class="formgrid">
-          <div class="field"><label>Nombre del visitante</label><input name="nombre" placeholder="Nombre completo" required></div>
-          <div class="field"><label>Residente que autoriza</label><select name="anfitrion" id="anfitrion" required><option value="">Cargando residentes...</option></select></div>
-          <div class="field"><label>Placa del visitante <span class="opt">(opcional)</span></label><input name="placa" placeholder="Ej: XYZ-789"></div>
+        <div class="form-con-foto">
+          <div class="formgrid">
+            <div class="field full"><label>Nombre del visitante</label><input name="nombre" placeholder="Nombre completo" required></div>
+            <div class="field"><label>Residente que autoriza</label><select name="anfitrion" id="anfitrion" required><option value="">Cargando residentes...</option></select></div>
+            <div class="field"><label>Placa del visitante <span class="opt">(opcional)</span></label><input name="placa" placeholder="Ej: XYZ123"></div>
+          </div>
+          <div><label>Foto <span class="opt">(opcional)</span></label><div id="fotoVisitante"></div></div>
         </div>
         <div class="form-actions"><button class="btn primary lg"><svg class="i"><use href="#i-door"/></svg>Abrir torniquete / barrera</button></div>
       </form>
     </div>
   </div>
+  <div class="panel">
+    <div class="panelhead"><div class="ttl"><svg class="i"><use href="#i-users"/></svg><h2>Visitantes recientes</h2></div></div>
+    <div class="table-wrap"><table><thead><tr><th>Visitante</th><th>Visita a</th><th>Placa</th><th>Hora</th></tr></thead>
+    <tbody id="tablaVisitantes"><tr><td colspan="4" class="empty">Cargando...</td></tr></tbody></table></div>
+  </div>
 </section>
 
 <!-- DOMICILIOS -->
 <section class="view" id="domicilios">
-  <div class="heading"><div><h1>Control de domiciliarios</h1><div class="sub">Registre mensajeros y autorice su ruta hasta la torre de destino.</div></div></div>
-  <div class="panel" style="max-width:860px">
+  <div class="heading"><div><h1>Control de domiciliarios</h1><div class="sub">Registre mensajeros con foto y autorice su ruta hasta la torre de destino.</div></div></div>
+  <div class="panel" style="margin-bottom:18px">
     <div class="panelhead"><div class="ttl"><svg class="i"><use href="#i-box"/></svg><h2>Registrar mensajero</h2></div></div>
     <div class="body">
       <form id="fDom">
-        <div class="formgrid">
-          <div class="field"><label>Nombre del mensajero</label><input name="nombre" placeholder="Nombre completo" required></div>
-          <div class="field"><label>Empresa</label><input name="empresa" required placeholder="Ej: Rappi / Inter Rapidísimo"></div>
-          <div class="field"><label>Torre destino</label><input name="torre" placeholder="Ej: 2" required></div>
-          <div class="field"><label>Apartamento</label><input name="apto" placeholder="Ej: 301" required></div>
-          <div class="field"><label>Placa moto / vehículo <span class="opt">(opcional)</span></label><input name="placa" placeholder="Ej: ABC-12D"></div>
+        <div class="form-con-foto">
+          <div class="formgrid">
+            <div class="field"><label>Nombre del mensajero</label><input name="nombre" placeholder="Nombre completo" required></div>
+            <div class="field"><label>Empresa</label><input name="empresa" required placeholder="Ej: Rappi / Inter Rapidísimo"></div>
+            <div class="field"><label>Torre destino</label><input name="torre" placeholder="Ej: 2" required></div>
+            <div class="field"><label>Apartamento</label><input name="apto" placeholder="Ej: 301" required></div>
+            <div class="field full"><label>Placa moto / vehículo <span class="opt">(opcional)</span></label><input name="placa" placeholder="Ej: ABC12D"></div>
+          </div>
+          <div><label>Foto <span class="opt">(opcional)</span></label><div id="fotoDomiciliario"></div></div>
         </div>
         <div class="form-actions"><button class="btn primary lg"><svg class="i"><use href="#i-check"/></svg>Autorizar ruta</button></div>
       </form>
     </div>
+  </div>
+  <div class="panel">
+    <div class="panelhead"><div class="ttl"><svg class="i"><use href="#i-box"/></svg><h2>Domiciliarios recientes</h2></div></div>
+    <div class="table-wrap"><table><thead><tr><th>Mensajero</th><th>Empresa</th><th>Destino</th><th>Placa</th><th>Hora</th></tr></thead>
+    <tbody id="tablaDomicilios"><tr><td colspan="5" class="empty">Cargando...</td></tr></tbody></table></div>
   </div>
 </section>
 
@@ -538,7 +616,7 @@ select { appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns=
 
 <div id="toasts"></div>
 
-<script src="/static/registro_hogar.js?v=3"></script>
+<script src="/static/registro_hogar.js?v=4"></script>
 <script>
 // ===================== ESTADO DE LA SESIÓN =====================
 let tokenSesion = '';
@@ -906,6 +984,7 @@ function aplicarSesion(data, vista = 'inicio') {
     go(esGeneral() || vista !== 'conjuntos' ? vista : 'inicio');
     inicializarCamaras();
     recargar();
+    cargarAjusteColor();
     if (esGeneral()) cargarTablaConjuntosAdmin();
 }
 
@@ -1297,6 +1376,9 @@ function go(id, forzar = false) {
     if (boton) document.getElementById('crumb').textContent = boton.textContent.trim();
 
     if (id === 'vehiculos') cargarVehiculos();
+    if (id === 'visitantes') cargarVisitantes();
+    if (id === 'domicilios') cargarDomicilios();
+    if (id === 'camaras') { pintarAjusteColor(); cargarDetecciones(); }
 
     if (id === 'conjuntos') cargarTablaConjuntosAdmin();
     window.scrollTo(0, 0);
@@ -1528,9 +1610,10 @@ document.getElementById("fVis").onsubmit = e => {
     e.preventDefault();
     const form = e.target;
     enviarFormulario(form, async () => {
-        await api("/api/visitantes", { method: "POST", body: JSON.stringify(datosFormulario(form)) });
+        await api("/api/visitantes", { method: "POST", body: JSON.stringify({ ...datosFormulario(form), foto_rostro: fotoVisitante.valor() }) });
         form.reset();
-        await recargar();
+        fotoVisitante.reiniciar();
+        await Promise.all([recargar(), cargarVisitantes()]);
         notificar("Acceso autorizado. Torniquete / barrera abiertos.");
     });
 };
@@ -1539,12 +1622,318 @@ document.getElementById("fDom").onsubmit = e => {
     e.preventDefault();
     const form = e.target;
     enviarFormulario(form, async () => {
-        await api("/api/domicilios", { method: "POST", body: JSON.stringify(datosFormulario(form)) });
+        await api("/api/domicilios", { method: "POST", body: JSON.stringify({ ...datosFormulario(form), foto_rostro: fotoDomiciliario.valor() }) });
         form.reset();
-        await recargar();
-        notificar("Domiciliario autorizado con éxito.");
+        fotoDomiciliario.reiniciar();
+        await Promise.all([recargar(), cargarDomicilios(), cargarDomiciliariosActivos()]);
+        notificar(ajusteColor.activa
+            ? `Domiciliario autorizado. La IA lo seguirá en las cámaras por ${minutosSeguimiento} minutos.`
+            : "Domiciliario autorizado con éxito.");
     });
 };
+
+// ===================== FOTOS DE VISITANTES Y DOMICILIARIOS =====================
+const fotoVisitante = RegistroHogar.foto(document.getElementById('fotoVisitante'), { avisar: notificar });
+const fotoDomiciliario = RegistroHogar.foto(document.getElementById('fotoDomiciliario'), { avisar: notificar });
+
+function miniFoto(foto, nombre) {
+    return foto
+        ? `<img class="mini-foto" src="${esc(foto)}" alt="" data-ver-foto="${esc(nombre)}">`
+        : `<span class="mini-foto ini">${esc(iniciales(nombre || '?'))}</span>`;
+}
+
+async function cargarVisitantes() {
+    const cuerpo = document.getElementById('tablaVisitantes');
+    try {
+        const lista = await api('/api/visitantes');
+        cuerpo.innerHTML = lista.length ? lista.map(v => `<tr>
+            <td><div class="persona-celda">${miniFoto(v.foto_rostro, v.nombre)}<b>${esc(v.nombre)}</b></div></td>
+            <td>${esc(v.anfitrion)}</td>
+            <td>${v.placa ? `<span class="plate">${esc(v.placa)}</span>` : '<span class="none">—</span>'}</td>
+            <td class="mono">${esc(v.hora)}</td></tr>`).join('')
+            : '<tr><td colspan="4" class="empty">Todavía no hay visitantes registrados.</td></tr>';
+    } catch (e) { cuerpo.innerHTML = `<tr><td colspan="4" class="empty">${esc(e.message)}</td></tr>`; }
+}
+
+async function cargarDomicilios() {
+    const cuerpo = document.getElementById('tablaDomicilios');
+    try {
+        const lista = await api('/api/domicilios');
+        cuerpo.innerHTML = lista.length ? lista.map(d => `<tr>
+            <td><div class="persona-celda">${miniFoto(d.foto_rostro, d.nombre)}<b>${esc(d.nombre)}</b></div></td>
+            <td>${esc(d.empresa)}</td>
+            <td>Torre ${esc(d.torre)} · Apto ${esc(d.apto)}</td>
+            <td>${d.placa ? `<span class="plate">${esc(d.placa)}</span>` : '<span class="none">—</span>'}</td>
+            <td class="mono">${esc(d.hora)}</td></tr>`).join('')
+            : '<tr><td colspan="5" class="empty">Todavía no hay domiciliarios registrados.</td></tr>';
+    } catch (e) { cuerpo.innerHTML = `<tr><td colspan="5" class="empty">${esc(e.message)}</td></tr>`; }
+}
+
+// Ver una foto en grande (visitantes, domiciliarios y detecciones de la IA).
+document.addEventListener('click', e => {
+    const img = e.target.closest('[data-ver-foto]');
+    if (!img || img.tagName !== 'IMG') return;
+    const fondo = document.createElement('div');
+    fondo.className = 'visor-foto';
+    fondo.innerHTML = `<figure><img src="${esc(img.src)}" alt=""><figcaption>${esc(img.dataset.verFoto)}</figcaption></figure>`;
+    fondo.onclick = () => fondo.remove();
+    document.body.appendChild(fondo);
+});
+
+// ===================== IA: BÚSQUEDA POR COLOR EN LAS CÁMARAS =====================
+// Revisa las imágenes de las cámaras y avisa cuando aparece una persona u objeto con el color elegido
+// (por ejemplo, la chaqueta o la maleta naranja de un domiciliario).
+const COLORES_IA = {
+    naranja:  { nombre: 'Naranja',  muestra: '#ff8a1f', es: (h, s, v) => h >= 14 && h < 40 && s > .5 && v > .45 },
+    rojo:     { nombre: 'Rojo',     muestra: '#e5383b', es: (h, s, v) => (h < 10 || h >= 345) && s > .5 && v > .3 },
+    amarillo: { nombre: 'Amarillo', muestra: '#ffd60a', es: (h, s, v) => h >= 45 && h < 66 && s > .5 && v > .5 },
+    verde:    { nombre: 'Verde',    muestra: '#2fbf71', es: (h, s, v) => h >= 80 && h < 165 && s > .4 && v > .3 },
+    azul:     { nombre: 'Azul',     muestra: '#2f7cf6', es: (h, s, v) => h >= 195 && h < 250 && s > .5 && v > .3 },
+    morado:   { nombre: 'Morado',   muestra: '#8e5cf7', es: (h, s, v) => h >= 260 && h < 295 && s > .4 && v > .3 },
+    rosado:   { nombre: 'Rosado',   muestra: '#ff5fa2', es: (h, s, v) => h >= 300 && h < 340 && s > .35 && v > .45 }
+};
+// Parte de la imagen que debe tener el color, por encima de lo normal de esa cámara.
+const UMBRAL_SENSIBILIDAD = { 1: 0.04, 2: 0.015, 3: 0.005 };
+const ESPERA_ENTRE_AVISOS_MS = 60000;
+
+let ajusteColor = { activa: false, colores: ['naranja'], sensibilidad: 2 };
+// Solo se sigue a los domiciliarios autorizados en los últimos minutos (los visitantes no se siguen).
+let domiciliariosActivos = [];
+let minutosSeguimiento = 10;
+const fondoColor = {};       // "cámara|canal|color" -> proporción normal de ese color en esa cámara
+const ultimoAviso = {};      // "cámara|canal|color" -> hora del último aviso
+let turnoEscaneo = 0;
+let escaneando = false;
+
+function rgbAHsv(r, g, b) {
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    let h = 0;
+    if (d) {
+        if (max === r) h = ((g - b) / d) % 6;
+        else if (max === g) h = (b - r) / d + 2;
+        else h = (r - g) / d + 4;
+        h *= 60;
+        if (h < 0) h += 360;
+    }
+    return [h, max ? d / max : 0, max / 255];
+}
+
+// Mide cuánto de cada color hay en la imagen y dónde está (recuadro).
+function medirColores(imagen, colores) {
+    const ancho = 160, alto = 120;
+    const lienzo = document.createElement('canvas');
+    lienzo.width = ancho; lienzo.height = alto;
+    const ctx = lienzo.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(imagen, 0, 0, ancho, alto);
+    const px = ctx.getImageData(0, 0, ancho, alto).data;
+    const res = {};
+    colores.forEach(c => res[c] = { n: 0, x1: ancho, y1: alto, x2: 0, y2: 0 });
+    for (let y = 0; y < alto; y++) {
+        for (let x = 0; x < ancho; x++) {
+            const i = (y * ancho + x) * 4;
+            const [h, s, v] = rgbAHsv(px[i], px[i + 1], px[i + 2]);
+            for (const c of colores) {
+                if (!COLORES_IA[c].es(h, s, v)) continue;
+                const m = res[c];
+                m.n++;
+                if (x < m.x1) m.x1 = x; if (x > m.x2) m.x2 = x;
+                if (y < m.y1) m.y1 = y; if (y > m.y2) m.y2 = y;
+            }
+        }
+    }
+    colores.forEach(c => res[c].proporcion = res[c].n / (ancho * alto));
+    return { res, ancho, alto };
+}
+
+// Foto del momento con el recuadro marcado, para guardar como evidencia.
+function fotoEvidencia(imagen, m, ancho, alto, color) {
+    const lienzo = document.createElement('canvas');
+    lienzo.width = 320; lienzo.height = 240;
+    const ctx = lienzo.getContext('2d');
+    ctx.drawImage(imagen, 0, 0, 320, 240);
+    const ex = 320 / ancho, ey = 240 / alto;
+    ctx.strokeStyle = COLORES_IA[color].muestra;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(m.x1 * ex - 4, m.y1 * ey - 4, (m.x2 - m.x1) * ex + 8, (m.y2 - m.y1) * ey + 8);
+    return lienzo.toDataURL('image/jpeg', 0.75);
+}
+
+// soloAprender: sin domiciliario autorizado, la IA solo aprende cómo se ve normalmente cada cámara.
+function analizarImagen(imagen, clave, nombreCamara, soloAprender = false) {
+    const colores = ajusteColor.colores.filter(c => COLORES_IA[c]);
+    if (!colores.length) return [];
+    const { res, ancho, alto } = medirColores(imagen, colores);
+    const umbral = UMBRAL_SENSIBILIDAD[ajusteColor.sensibilidad] || UMBRAL_SENSIBILIDAD[2];
+    const hallazgos = [];
+    for (const c of colores) {
+        const k = `${clave}|${c}`;
+        const p = res[c].proporcion;
+        if (fondoColor[k] === undefined) { fondoColor[k] = p; continue; }  // primera imagen: aprende lo normal
+        const exceso = p - fondoColor[k];
+        if (exceso >= umbral && !soloAprender) {
+            hallazgos.push({ color: c, medida: res[c] });
+        } else if (exceso < umbral) {
+            // Se adapta despacio a cambios de luz o a objetos fijos de ese color.
+            fondoColor[k] = fondoColor[k] * 0.9 + p * 0.1;
+        }
+    }
+    const ahora = Date.now();
+    return hallazgos.filter(h => {
+        const k = `${clave}|${h.color}`;
+        if (ultimoAviso[k] && ahora - ultimoAviso[k] < ESPERA_ENTRE_AVISOS_MS) return false;
+        ultimoAviso[k] = ahora;
+        h.foto = fotoEvidencia(imagen, h.medida, ancho, alto, h.color);
+        h.camara = nombreCamara;
+        return true;
+    });
+}
+
+function marcarTiles(clave, color) {
+    document.querySelectorAll('.camera.real').forEach(t => {
+        if (`${t.dataset.camId}|${t.dataset.canal}` !== clave) return;
+        t.dataset.iaColor = COLORES_IA[color].nombre.toUpperCase();
+        t.style.setProperty('--ia', COLORES_IA[color].muestra);
+        t.classList.add('ia-hit');
+        clearTimeout(t._iaTimer);
+        t._iaTimer = setTimeout(() => t.classList.remove('ia-hit'), 15000);
+    });
+}
+
+function textoDomiciliarios() {
+    return domiciliariosActivos.map(d => `${d.nombre} (${d.empresa}, Torre ${d.torre} Apto ${d.apto})`).join(' · ');
+}
+
+async function avisarDeteccion(h, clave) {
+    const nombre = COLORES_IA[h.color].nombre.toLowerCase();
+    const quien = textoDomiciliarios();
+    marcarTiles(clave, h.color);
+    logIA('DOMICILIO', COLORES_IA[h.color].muestra, `<b>${esc(h.camara)}</b> — Color ${nombre} detectado. Posible domiciliario: ${esc(quien)}.`);
+    notificar(`IA: posible domiciliario (color ${nombre}) en ${h.camara}.`, 'aviso');
+    try {
+        await api('/api/detecciones', { method: 'POST', body: JSON.stringify({ camara: h.camara, color: h.color, foto: h.foto, domiciliario: quien }) });
+        cargarDetecciones();
+    } catch (e) { console.error(e); }
+}
+
+// Revisa una cámara por turno (cada 1,5 s), para no recargar la red de la portería.
+async function escanearSiguiente() {
+    if (escaneando || !tokenSesion || !enApp || !ajusteColor.activa || document.hidden) return;
+    const canales = canalesCamaras();
+    if (!canales.length) return;
+    const c = canales[turnoEscaneo++ % canales.length];
+    escaneando = true;
+    try {
+        const r = await fetch(urlImagenCamara(c.id, c.canal), { cache: 'no-store' });
+        if (!r.ok) return;
+        const imagen = await createImageBitmap(await r.blob());
+        const clave = `${c.id}|${c.canal}`;
+        const hallazgos = analizarImagen(imagen, clave, c.nombre, !domiciliariosActivos.length);
+        for (const h of hallazgos) await avisarDeteccion(h, clave);
+        imagen.close && imagen.close();
+    } catch (e) {
+        /* cámara sin señal: se intenta en el próximo turno */
+    } finally {
+        escaneando = false;
+    }
+}
+setInterval(escanearSiguiente, 1500);
+
+function pintarAjusteColor() {
+    const puedeEditar = rolUsuarioActual === 'admin' || esGeneral();
+    document.getElementById('coloresBusqueda').innerHTML = Object.entries(COLORES_IA).map(([k, c]) => `
+        <label class="color-op ${ajusteColor.colores.includes(k) ? 'sel' : ''}" style="--c:${c.muestra}">
+          <input type="checkbox" value="${k}" ${ajusteColor.colores.includes(k) ? 'checked' : ''} ${puedeEditar ? '' : 'disabled'}>
+          <span class="punto"></span>${c.nombre}</label>`).join('');
+    document.getElementById('busquedaActiva').checked = ajusteColor.activa;
+    document.getElementById('busquedaActiva').disabled = !puedeEditar;
+    document.getElementById('sensibilidadBusqueda').value = String(ajusteColor.sensibilidad);
+    document.getElementById('sensibilidadBusqueda').disabled = !puedeEditar;
+    document.getElementById('btnGuardarBusqueda').style.display = puedeEditar ? '' : 'none';
+    document.getElementById('textoActiva').textContent = ajusteColor.activa ? 'Encendida' : 'Apagada';
+    const nombres = ajusteColor.colores.map(c => COLORES_IA[c] ? COLORES_IA[c].nombre.toLowerCase() : c).join(', ');
+    document.getElementById('estadoBusqueda').textContent = ajusteColor.activa
+        ? `Encendido. Color de los domiciliarios: ${nombres || 'ningún color'}.`
+        : 'Sigue en las cámaras a los domiciliarios autorizados, por el color de su chaqueta o maleta.';
+    pintarSeguimiento();
+    let nota = '';
+    if (!puedeEditar) nota = 'Solo el administrador puede cambiar este ajuste.';
+    else if (!enApp) nota = 'La búsqueda funciona en la aplicación Vigía IA del PC de la portería, con las cámaras conectadas.';
+    else if (!canalesCamaras().length) nota = 'Conecte las cámaras Dahua para que la IA pueda buscar.';
+    document.getElementById('notaBusqueda').textContent = nota;
+}
+
+document.getElementById('coloresBusqueda').addEventListener('change', e => {
+    if (e.target.type === 'checkbox') e.target.closest('.color-op').classList.toggle('sel', e.target.checked);
+});
+document.getElementById('busquedaActiva').addEventListener('change', e => {
+    document.getElementById('textoActiva').textContent = e.target.checked ? 'Encendida' : 'Apagada';
+});
+
+document.getElementById('btnGuardarBusqueda').onclick = async () => {
+    const boton = document.getElementById('btnGuardarBusqueda');
+    const datos = {
+        activa: document.getElementById('busquedaActiva').checked,
+        colores: [...document.querySelectorAll('#coloresBusqueda input:checked')].map(i => i.value),
+        sensibilidad: Number(document.getElementById('sensibilidadBusqueda').value)
+    };
+    boton.disabled = true;
+    try {
+        ajusteColor = await api('/api/ajustes/busqueda-color', { method: 'PUT', body: JSON.stringify(datos) });
+        Object.keys(fondoColor).forEach(k => delete fondoColor[k]);
+        pintarAjusteColor();
+        notificar(ajusteColor.activa ? 'Seguimiento de domiciliarios encendido.' : 'Seguimiento de domiciliarios apagado.');
+    } catch (e) {
+        notificar(e.message, 'error');
+    } finally {
+        boton.disabled = false;
+    }
+};
+
+function pintarSeguimiento() {
+    const caja = document.getElementById('seguimientoActivo');
+    if (!caja) return;
+    caja.classList.toggle('activo', ajusteColor.activa && domiciliariosActivos.length > 0);
+    if (!ajusteColor.activa) {
+        caja.innerHTML = 'Seguimiento apagado. Los visitantes nunca se siguen; solo los domiciliarios autorizados.';
+    } else if (!domiciliariosActivos.length) {
+        caja.innerHTML = `Esperando domiciliario. Al autorizar uno en <b>Domiciliarios</b>, la IA lo sigue por ${minutosSeguimiento} minutos.`;
+    } else {
+        caja.innerHTML = '<b>Siguiendo a:</b> ' + domiciliariosActivos.map(d =>
+            `<span class="badge" style="--c:#ff8a1f">${esc(d.nombre)} · ${esc(d.empresa)} · T${esc(d.torre)}-${esc(d.apto)}</span>`).join('');
+    }
+}
+
+async function cargarDomiciliariosActivos() {
+    if (!tokenSesion) return;
+    try {
+        const r = await api('/api/domicilios/activos');
+        domiciliariosActivos = r.domiciliarios || [];
+        minutosSeguimiento = r.minutos || 10;
+    } catch (e) { /* se conserva la lista anterior */ }
+    pintarSeguimiento();
+}
+setInterval(cargarDomiciliariosActivos, 20000);
+
+async function cargarAjusteColor() {
+    try { ajusteColor = await api('/api/ajustes/busqueda-color'); } catch (e) { /* se deja el ajuste anterior */ }
+    cargarDomiciliariosActivos();
+    Object.keys(fondoColor).forEach(k => delete fondoColor[k]);
+    pintarAjusteColor();
+}
+
+async function cargarDetecciones() {
+    const caja = document.getElementById('listaDetecciones');
+    try {
+        const lista = await api('/api/detecciones');
+        caja.innerHTML = lista.length ? lista.map(d => {
+            const c = COLORES_IA[d.color] || { nombre: d.color, muestra: '#8597b2' };
+            return `<div class="deteccion">
+                ${d.foto ? `<img src="${esc(d.foto)}" alt="" data-ver-foto="${esc(`${c.nombre} · ${d.camara} · ${d.hora}`)}">` : '<div class="sin"></div>'}
+                <div><span class="badge" style="--c:${c.muestra}">${esc(c.nombre)}</span><b>${esc(d.camara)}</b>${d.domiciliario ? `<small>${esc(d.domiciliario)}</small>` : ''}<small class="mono">${esc(d.hora)}</small></div>
+            </div>`;
+        }).join('') : '<div class="empty">Sin detecciones todavía.</div>';
+    } catch (e) { caja.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
 
 document.getElementById("fConjunto").onsubmit = e => {
     e.preventDefault();

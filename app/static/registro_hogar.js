@@ -349,5 +349,23 @@
         return { datos, reiniciar };
     }
 
-    window.RegistroHogar = { montar };
+    // Foto suelta (visitantes, domiciliarios): mismo «Tomar foto» / «Subir foto» del registro.
+    function foto(contenedor, opciones = {}) {
+        const avisar = opciones.avisar || ((m) => alert(m));
+        contenedor.innerHTML = '';
+        const tarjeta = crear(`<div class="rh rh-foto-sola">${bloqueFoto()}</div>`);
+        contenedor.appendChild(tarjeta);
+        tarjeta.addEventListener('click', e => {
+            const b = e.target.closest('button');
+            if (!b) return;
+            if (b.hasAttribute('data-tomar')) abrirCamara(tarjeta, opciones.quien || 'la persona', avisar);
+            if (b.hasAttribute('data-archivo')) elegirArchivo(tarjeta, avisar, false);
+        });
+        return {
+            valor: () => tarjeta.dataset.foto || '',
+            reiniciar: () => ponerFoto(tarjeta, '')
+        };
+    }
+
+    window.RegistroHogar = { montar, foto };
 })();

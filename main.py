@@ -231,6 +231,29 @@ def inicializar_db():
         asegurar_columna(db, "residentes", "telefono", "TEXT DEFAULT ''")
         asegurar_columna(db, "residentes", "conjunto_id", "INTEGER DEFAULT 1")
         asegurar_columna(db, "visitantes", "placa", "TEXT DEFAULT ''")
+        asegurar_columna(db, "visitantes", "foto_rostro", "TEXT DEFAULT ''")
+        asegurar_columna(db, "domicilios", "foto_rostro", "TEXT DEFAULT ''")
+        # Ajustes de cada conjunto (por ejemplo, el color que la IA busca en las cámaras).
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS ajustes (
+                conjunto_id INTEGER NOT NULL,
+                clave TEXT NOT NULL,
+                valor TEXT NOT NULL,
+                PRIMARY KEY (conjunto_id, clave)
+            )
+        """)
+        # Detecciones de la IA en las cámaras (con la imagen del momento).
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS detecciones (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                conjunto_id INTEGER NOT NULL,
+                hora TEXT NOT NULL,
+                camara TEXT NOT NULL,
+                color TEXT NOT NULL,
+                foto TEXT DEFAULT ''
+            )
+        """)
+        asegurar_columna(db, "detecciones", "domiciliario", "TEXT DEFAULT ''")
         asegurar_columna(db, "visitantes", "conjunto_id", "INTEGER DEFAULT 1")
         asegurar_columna(db, "domicilios", "placa", "TEXT DEFAULT ''")
         asegurar_columna(db, "domicilios", "conjunto_id", "INTEGER DEFAULT 1")
@@ -364,6 +387,7 @@ class Visitante(EntradaTexto):
     anfitrion: Optional[str] = ""
     tipo: Optional[str] = "Visitante"
     placa: Optional[str] = ""
+    foto_rostro: Optional[str] = ""
 
 
 class Domicilio(EntradaTexto):
@@ -372,6 +396,20 @@ class Domicilio(EntradaTexto):
     torre: Optional[str] = ""
     apto: Optional[str] = ""
     placa: Optional[str] = ""
+    foto_rostro: Optional[str] = ""
+
+
+class Deteccion(EntradaTexto):
+    camara: Optional[str] = ""
+    color: Optional[str] = ""
+    foto: Optional[str] = ""
+    domiciliario: Optional[str] = ""
+
+
+class BusquedaColor(BaseModel):
+    activa: bool = False
+    colores: list[str] = []
+    sensibilidad: int = 2  # 1 = baja, 2 = media, 3 = alta
 
 
 class ConjuntoNuevo(EntradaTexto):
@@ -692,7 +730,7 @@ def eliminar_conjunto(conjunto_id: int, admin=Depends(solo_general)):
             "DELETE FROM sesiones WHERE usuario_id IN (SELECT id FROM usuarios WHERE conjunto_id = ?)",
             (conjunto_id,),
         )
-        for tabla in ("residente_personas", "residente_vehiculos", "residentes", "visitantes", "domicilios", "movimientos", "usuarios"):
+        for tabla in ("residente_personas", "residente_vehiculos", "residentes", "visitantes", "domicilios", "movimientos", "detecciones", "ajustes", "usuarios"):
             db.execute(f"DELETE FROM {tabla} WHERE conjunto_id = ?", (conjunto_id,))
         # Tabla de versiones antiguas, si existe.
         if db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='alertas_ia'").fetchone():
@@ -1010,8 +1048,8 @@ def crear_visitante(d: Visitante, usuario=Depends(usuario_actual)):
     conjunto_id = usuario["conjunto_id"]
     with conectar_db() as db:
         db.execute(
-            "INSERT INTO visitantes(nombre, anfitrion, tipo, placa, hora, conjunto_id) VALUES(?, ?, ?, ?, ?, ?)",
-            (nombre, anfitrion, tipo, placa, ahora_co(), conjunto_id),
+            "INSERT INTO visitantes(nombre, anfitrion, tipo, placa, foto_rostro, hora, conjunto_id) VALUES(?, ?, ?, ?, ?, ?, ?)",
+            (nombre, anfitrion, tipo, placa, foto_valida(d.foto_rostro), ahora_co(), conjunto_id),
         )
         evento = f"Ingreso autorizado a {anfitrion}" + (f" - Placa: {placa}" if placa else "")
         registrar_movimiento(db, nombre, "Visitante", evento, conjunto_id)
@@ -1030,10 +1068,118 @@ def crear_domicilio(d: Domicilio, usuario=Depends(usuario_actual)):
     conjunto_id = usuario["conjunto_id"]
     with conectar_db() as db:
         db.execute(
-            "INSERT INTO domicilios(nombre, empresa, torre, apto, placa, hora, conjunto_id) VALUES(?, ?, ?, ?, ?, ?, ?)",
-            (nombre, empresa, torre, apto, placa, ahora_co(), conjunto_id),
+            "INSERT INTO domicilios(nombre, empresa, torre, apto, placa, foto_rostro, hora, conjunto_id) VALUES(?, ?, ?, ?, ?, ?, ?, ?)",
+            (nombre, empresa, torre, apto, placa, foto_valida(d.foto_rostro), ahora_co(), conjunto_id),
         )
         registrar_movimiento(
             db, nombre, "Domiciliario", f"Ruta autorizada Torre {torre} - Apto {apto} ({empresa})", conjunto_id
         )
     return {"status": "ok"}
+
+
+@app.get("/api/visitantes")
+def listar_visitantes(usuario=Depends(usuario_actual)):
+    with conectar_db() as db:
+        filas = db.execute(
+            "SELECT id, nombre, anfitrion, tipo, placa, foto_rostro, hora FROM visitantes WHERE conjunto_id = ? ORDER BY id DESC LIMIT 30",
+            (usuario["conjunto_id"],),
+        ).fetchall()
+        return [dict(f) for f in filas]
+
+
+@app.get("/api/domicilios")
+def listar_domicilios(usuario=Depends(usuario_actual)):
+    with conectar_db() as db:
+        filas = db.execute(
+            "SELECT id, nombre, empresa, torre, apto, placa, foto_rostro, hora FROM domicilios WHERE conjunto_id = ? ORDER BY id DESC LIMIT 30",
+            (usuario["conjunto_id"],),
+        ).fetchall()
+        return [dict(f) for f in filas]
+
+
+# Minutos que la IA sigue a un domiciliario después de autorizarlo en la portería.
+MINUTOS_SEGUIMIENTO = 10
+
+
+@app.get("/api/domicilios/activos")
+def domiciliarios_activos(usuario=Depends(usuario_actual)):
+    """Domiciliarios autorizados en los últimos 10 minutos: solo a ellos los sigue la IA."""
+    limite = (datetime.now(ZONA_CO) - timedelta(minutes=MINUTOS_SEGUIMIENTO)).strftime("%Y-%m-%d %H:%M:%S")
+    with conectar_db() as db:
+        filas = db.execute(
+            "SELECT id, nombre, empresa, torre, apto, hora FROM domicilios "
+            "WHERE conjunto_id = ? AND hora >= ? ORDER BY id DESC LIMIT 20",
+            (usuario["conjunto_id"], limite),
+        ).fetchall()
+    return {"minutos": MINUTOS_SEGUIMIENTO, "domiciliarios": [dict(f) for f in filas]}
+
+
+# ---------------------------------------------------------------------------
+# IA: seguimiento de domiciliarios por color en las cámaras (ajuste de cada conjunto)
+# ---------------------------------------------------------------------------
+COLORES_BUSQUEDA = ("naranja", "rojo", "amarillo", "verde", "azul", "morado", "rosado")
+
+
+@app.get("/api/ajustes/busqueda-color")
+def leer_busqueda_color(usuario=Depends(usuario_actual)):
+    with conectar_db() as db:
+        fila = db.execute(
+            "SELECT valor FROM ajustes WHERE conjunto_id = ? AND clave = 'busqueda_color'", (usuario["conjunto_id"],)
+        ).fetchone()
+    if not fila:
+        return {"activa": False, "colores": ["naranja"], "sensibilidad": 2}
+    try:
+        return BusquedaColor.model_validate_json(fila["valor"]).model_dump()
+    except Exception:
+        return {"activa": False, "colores": ["naranja"], "sensibilidad": 2}
+
+
+@app.put("/api/ajustes/busqueda-color")
+def guardar_busqueda_color(d: BusquedaColor, admin=Depends(solo_admin)):
+    colores = [c for c in dict.fromkeys(x.strip().lower() for x in d.colores) if c in COLORES_BUSQUEDA]
+    if d.activa and not colores:
+        raise HTTPException(status_code=400, detail="Elija al menos un color para buscar.")
+    ajuste = BusquedaColor(activa=d.activa, colores=colores, sensibilidad=min(3, max(1, d.sensibilidad)))
+    with conectar_db() as db:
+        db.execute(
+            "INSERT INTO ajustes(conjunto_id, clave, valor) VALUES(?, 'busqueda_color', ?) "
+            "ON CONFLICT(conjunto_id, clave) DO UPDATE SET valor = excluded.valor",
+            (admin["conjunto_id"], ajuste.model_dump_json()),
+        )
+        estado = "activada" if ajuste.activa else "desactivada"
+        registrar_movimiento(db, admin["nombre_completo"], "Sistema",
+                             f"Búsqueda IA por color {estado}: {', '.join(colores) or 'sin colores'}", admin["conjunto_id"])
+    return ajuste.model_dump()
+
+
+@app.post("/api/detecciones")
+def registrar_deteccion(d: Deteccion, usuario=Depends(usuario_actual)):
+    camara = limpio(d.camara)[:80] or "Cámara"
+    domiciliario = limpio(d.domiciliario)[:200]
+    color = limpio(d.color).lower()
+    if color not in COLORES_BUSQUEDA:
+        raise HTTPException(status_code=400, detail="Color no válido.")
+    with conectar_db() as db:
+        cur = db.execute(
+            "INSERT INTO detecciones(conjunto_id, hora, camara, color, foto, domiciliario) VALUES(?, ?, ?, ?, ?, ?)",
+            (usuario["conjunto_id"], ahora_co(), camara, color, foto_valida(d.foto), domiciliario),
+        )
+        registrar_movimiento(db, domiciliario or "Domiciliario", "IA",
+                             f"Seguimiento: color {color} detectado en {camara}", usuario["conjunto_id"])
+        # Solo se guardan las últimas 200 detecciones por conjunto.
+        db.execute(
+            "DELETE FROM detecciones WHERE conjunto_id = ? AND id NOT IN "
+            "(SELECT id FROM detecciones WHERE conjunto_id = ? ORDER BY id DESC LIMIT 200)",
+            (usuario["conjunto_id"], usuario["conjunto_id"]),
+        )
+    return {"id": cur.lastrowid}
+
+
+@app.get("/api/detecciones")
+def listar_detecciones(usuario=Depends(usuario_actual)):
+    with conectar_db() as db:
+        filas = db.execute(
+            "SELECT id, hora, camara, color, foto, domiciliario FROM detecciones WHERE conjunto_id = ? ORDER BY id DESC LIMIT 24",
+            (usuario["conjunto_id"],),
+        ).fetchall()
+        return [dict(f) for f in filas]
